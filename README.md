@@ -95,6 +95,14 @@ Timestamps are naive New York exchange time. In `trades`, one order id is empty 
 - ~3,000 chat messages
 - ~1–2 % planted abuse, plus **realistic noise** (legitimate cancellations, large institutional orders, market chatter that sounds suspicious but isn't) so that detection is not trivial
 
+### How the desk is simulated (`src/generate_desk.py`)
+
+- **Accounts:** traders manage beneficial owners; about 40 % of owners hold 2–3 accounts (the precondition for wash trading). A few busy accounts trade heavily but are never used for abuse.
+- **Events:** the most abnormal real 30-minute moves (relative to each symbol's own volatility, 2 per day) are labelled as fictional announcements (earnings, guidance, ...). Insider trades are placed before them, in the direction of the move.
+- **Planted abuse** has its own shape parameters in `config.yaml` (`planted:`), independent of the rule thresholds (`rules:`), and deliberately straddling them: some planted cases fall outside the thresholds, as real abuse would.
+- **Hard negatives:** large orders cancelled within seconds with no opposite-side fill (some re-entered on the same side), large institutional orders, TWAP programs with high volume share, same-owner accounts trading the same side within seconds or opposite sides far apart, and accounts buying and selling the same stock within a minute (day trading; the wash rule only pairs *different* accounts of one owner).
+- Cases are spread round-robin across all days so both the tuning and the test split contain every abuse type. Same seed → identical tables.
+
 ---
 
 ## 5. How it works

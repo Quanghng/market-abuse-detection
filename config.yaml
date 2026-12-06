@@ -26,40 +26,89 @@ market:
   retry_wait_seconds: 5
   raw_file: market_bars.csv.gz
 
+# Ranges {min, max} are sampled uniformly. Planted shapes deliberately straddle the rule
+# thresholds below, so detection is imperfect, as with real abuse.
 desk:
   n_traders: 40
   n_beneficial_owners: 60
-  max_accounts_per_owner: 3        # owners with >1 account enable wash trading
+  accounts_per_owner_probs: [0.6, 0.25, 0.15]  # P(1, 2, 3 accounts); >1 enables wash trading
   desks: [equities_flow, equities_prop, program_trading, client_facilitation]
   client_types: [proprietary, institutional, retail, hedge_fund]
-  n_orders: 50000
-  fill_probability: 0.40           # -> ~20k trades
-  cancel_probability: 0.45         # rest expire unfilled
-  internal_cross_probability: 0.05 # fills matched against another desk account
+  n_orders: 50000                  # total, including planted cases and hard negatives
+  fill_probability: 0.40           # background orders -> ~20k trades
+  cancel_probability: 0.45         # the rest expire unfilled
+  internal_cross_probability: 0.05 # background fills crossed against another owner's account
   order_qty: {min: 10, max: 2000}
   limit_offset_bps: {mean: 0, sd: 5}  # limit price around the bar close
   cancel_delay_seconds: {min: 1, max: 1800}
+  fill_delay_seconds: {min: 0, max: 30}
+  busy_account_weight: 5           # activity multiplier for busy innocent accounts
 
-planted:                           # ~1-2 % of activity, spread across all days
-  wash_trading_cases: 30
-  spoofing_cases: 30
-  ramping_cases: 15
-  insider_cases: 20
-  collusion_cases: 15
+events:                            # largest real moves in the bars, labelled as fictional announcements
+  n_per_day: 2                     # distinct symbols per day
+  move_window_minutes: 30
+  min_minutes_after_open: 60       # leaves room for pre-event (insider) trading
+  types: [earnings, guidance_update, regulatory_news, m_and_a_rumour]
+
+planted:                           # ~1-2 % of orders; cases round-robin across days
+  wash_trading:
+    cases: 30
+    round_trips: {min: 2, max: 5}
+    cross_probability: 0.5         # one internal trade carrying both legs; else two external fills
+    leg_gap_seconds: {min: 1, max: 90}
+    price_diff_bps: {min: 0, max: 8}
+    round_trip_spacing_seconds: {min: 30, max: 600}
+  spoofing:
+    cases: 30
+    spoof_orders: {min: 1, max: 3}
+    qty: {min: 4000, max: 15000}
+    away_bps: {min: 2, max: 10}    # spoof orders rest away from the market
+    cancel_seconds: {min: 1, max: 15}
+    opposite_fill_seconds: {min: 2, max: 90}
+  ramping:
+    cases: 15
+    orders: {min: 10, max: 25}
+    qty: {min: 1000, max: 3000}
+    window_minutes: {min: 5, max: 15}
+    move_pct: {min: 0.3, max: 2.0}
+  insider:
+    cases: 20                      # cycle over the events
+    orders: {min: 1, max: 4}
+    qty: {min: 500, max: 5000}
+    trade_before_event_minutes: {min: 5, max: 600}  # trading minutes
+  collusion:
+    cases: 15                      # two traders, different owners, same side, walking price
+    orders_per_trader: {min: 5, max: 12}
+    qty: {min: 500, max: 2500}
+    window_minutes: {min: 5, max: 20}
+    move_pct: {min: 0.3, max: 1.5}
 
 hard_negatives:
-  fast_legit_cancels: 300          # quick cancels with no opposite-side execution
-  large_institutional_orders: 200  # big orders that execute normally
-  busy_innocent_accounts: 5        # very active accounts, no abuse
-  related_accounts_normal_trades: 150  # same-owner accounts trading far apart in time/price
+  busy_innocent_accounts: 5        # very active, never used for planted abuse
+  fast_cancels:                    # large orders cancelled fast, no opposite-side fill
+    count: 300
+    qty: {min: 5000, max: 20000}
+    cancel_seconds: {min: 1, max: 10}
+    replace_probability: 0.5       # re-entered on the same side and filled (cancel/replace)
+  large_institutional:             # large orders that simply fill
+    count: 200
+    qty: {min: 5000, max: 20000}
+  twap_programs:                   # high volume share, price follows the real market
+    count: 20
+    child_orders: {min: 10, max: 20}
+    child_qty: {min: 500, max: 2000}
+    window_minutes: {min: 15, max: 30}
+  related_accounts:                # same-owner accounts trading normally
+    count: 150
+    same_side_probability: 0.5     # same side within seconds; else opposite side far apart
+    same_side_gap_seconds: {min: 0, max: 30}
+    opposite_gap_seconds: {min: 120, max: 3600}
 
 messages:
   n_messages: 3000
   channels: [chat, email, voice_transcript]
-  insider_tip_lead_hours: {min: 1, max: 24}
+  tip_before_trade_minutes: {min: 10, max: 240}
   suspicious_sounding_innocent: 120  # public news, jokes, already-public gossip
-  n_events: 10                       # largest real moves in the bars become "events"
-  event_types: [earnings, guidance_update, regulatory_news, m_and_a_rumour]
 
 rules:
   wash_trading:
