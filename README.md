@@ -60,13 +60,15 @@ flowchart LR
 
 ## 4. Data
 
-All trading activity and messages are **synthetic**. Prices come from **real 1-minute bars** so that the simulated orders sit around realistic price levels.
+All trading activity and messages are **synthetic**. Prices come from **real 1-minute bars** (regular session only) so that the simulated orders sit around realistic price levels.
+
+Bars come from yfinance by default, or from Alpaca (IEX feed) when `ALPACA_API_KEY_ID` and `ALPACA_API_SECRET_KEY` are set in `.env`. They are saved to `data/raw/market_bars.csv.gz` and reused on later runs (delete the file to refetch). The snapshot is not committed (Yahoo terms), and yfinance only serves 1-minute bars for the last ~30 days, so on a fresh clone set `market.start_date` / `end_date` in `config.yaml` to a recent week.
 
 ### Tables
 
 | Table | Key columns |
 |---|---|
-| `market_bars` | symbol, timestamp, open, high, low, close, volume |
+| `market_bars` | symbol, ts, open, high, low, close, volume |
 | `accounts` | account_id, beneficial_owner_id, trader_id, desk, client_type |
 | `orders` | order_id, ts, account_id, symbol, side, qty, limit_price, status, cancel_ts |
 | `trades` | trade_id, ts, symbol, buy_order_id, sell_order_id, qty, price |
@@ -247,7 +249,7 @@ Results are cached, so re-running the pipeline does not call the API again. A $5
 ## 11. Limitations
 
 - **Synthetic data:** planted patterns are cleaner than real abuse; real-world precision would be lower.
-- **Simplified market:** no full order book, no cross-venue activity; IEX data covers only a small share of US volume and is used here as reference prices only.
+- **Simplified market:** no full order book, no cross-venue activity; the bars (yfinance, or IEX via Alpaca, which covers only a small share of US volume) are used as reference prices only.
 - **LLM risk:** classifications can be wrong or inconsistent; in this design the LLM **only raises alerts for human review** and never closes or escalates a case on its own.
 - **Rules are illustrative**, not calibrated to any regulator's or bank's thresholds.
 
