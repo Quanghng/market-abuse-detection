@@ -171,7 +171,7 @@ Every alert is compared with `ground_truth`:
 ## 8. Project structure
 
 ```
-trade-surveillance/
+market-abuse-detection-llm/
 ├── config.yaml                 # thresholds, symbols, dates, volumes, seed
 ├── data/
 │   ├── surveillance.duckdb     # built by the pipeline (not committed)
@@ -210,8 +210,8 @@ trade-surveillance/
 ## 9. Getting started
 
 ```bash
-git clone https://github.com/Quanghng/trade-surveillance.git
-cd trade-surveillance
+git clone https://github.com/Quanghng/market-abuse-detection-llm.git
+cd market-abuse-detection-llm
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 cp .env.example .env            # add your API keys
