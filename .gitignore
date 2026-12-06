@@ -1,0 +1,18 @@
+# secrets
+.env
+
+# python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# generated data (rebuilt by `make all`)
+*.duckdb
+*.duckdb.wal
+data/output/*
+!data/output/.gitkeep
+data/raw/*
+!data/raw/.gitkeep
+# market bars snapshot, kept so a clean clone stays reproducible after yfinance's 30-day 1-min window
+!data/raw/market_bars.csv.gz
