@@ -114,6 +114,10 @@ rules:
     window_minutes: 15
     min_volume_share_pct: 30
     min_price_move_pct: 0.5
+  insider_dealing:                 # chosen on the tune days only (8 planted cases: a small sample)
+    lookback_hours: 48             # calendar hours before the event
+    min_position_qty: 3000         # net shares on the profitable side
+    min_size_multiple: 2           # times the account's usual daily net position per symbol
 
 evaluation:
   tune_days: 2                     # thresholds tuned on the first N days, metrics on the rest
@@ -121,6 +125,7 @@ evaluation:
     wash_trading.max_seconds_between_legs: [5, 15, 30, 60, 120, 300]
     spoofing.max_cancel_seconds: [2, 5, 10, 20, 30, 60]
     ramping.min_volume_share_pct: [10, 20, 30, 40, 50, 60]
+    insider_dealing.min_size_multiple: [1, 1.5, 2, 2.5, 3, 4]
 
 export:
   formats: [csv, parquet]

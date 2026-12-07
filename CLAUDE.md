@@ -52,20 +52,22 @@
 | 2 Market data (`src/fetch_market_data.py`): 15,600 bars | done | `e5af4a3` |
 | 3 Synthetic desk (`src/generate_desk.py`) | done | `a348a33` |
 | 4 (was: synthetic chats, `db9e7ed`) replaced by the scope change: comms/LLM/collusion removed, pre-event hard negatives added | done | `5bc0cf1` |
-| 5 Trade surveillance rules | **next** | |
-| 6–8 | to do | |
+| 5 Trade surveillance rules (`sql/rules/`, `src/run_rules.py`, `legs` view) | done, awaiting user review | this commit |
+| 6–8 | 6 is next | |
 
 Current desk (seed 42): 88 accounts, 50,000 orders, 20,245 trades, 10 events, 1,154 ground-truth rows (1.26 % of orders planted). Cases: wash 30, spoofing 30, ramping 15, insider 20. Hard negatives, counted on this desk:
 - spoofing: 300 innocent large (≥ 5,000) orders cancelled within 10 s vs 39 planted;
 - wash: 139 innocent different-account same-owner buy/sell pairs within 60 s vs 93 planted;
 - insider: 1,119 innocent trades of ≥ 500 shares on the profitable side within 10 calendar hours before an event vs 22 planted (of 50 planted insider trades; the rest are further ahead). A per-trade size rule will drown; the insider rule needs per-account aggregation and/or comparison with the account's usual activity.
-9 tests pass.
+14 tests pass.
+
+Insider thresholds (48 h, 3,000 shares, 2×) were chosen on the tune days only: 4 of 8 tune cases found by 31 alerts. The user has not yet confirmed them.
 
 To rebuild the DB from scratch: `python -m src.fetch_market_data && python -m src.generate_desk` (bars come from the local snapshot). Delete `data/surveillance.duckdb` first if it still holds the old comms tables.
 
 ## Next session: start here
 
-Phase 5. The DB is built and current (`data/surveillance.duckdb`, desk from commit `5bc0cf1`). Nothing is pushed since `7b86d86`: push only when the user says so.
+Phase 6, once the user has reviewed Phase 5. Rebuild alerts with `python -m src.run_rules`. Pushed up to `1b3a291`; push again only when the user says so.
 
 ## Remaining phases (user's requirements + agreed approach)
 

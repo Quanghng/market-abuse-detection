@@ -39,10 +39,10 @@ flowchart LR
 
 | Type | Plain-language definition | How it is detected here |
 |---|---|---|
-| **Wash trading** | Trading with yourself to fake activity or volume | Buyer and seller share the same beneficial owner, trade within *N* seconds at a near-identical price |
-| **Spoofing** | Placing orders you never intend to execute, to move the price | Large order cancelled within *T* seconds, followed by an execution on the opposite side |
-| **Ramping** | Pushing a price up (or down) through aggressive trading | One account takes over *X*% of volume in a window while the price moves more than *Y*% |
-| **Insider dealing** | Trading on important news before it is public | An account builds an unusually large position in a stock in the hours before a price-moving announcement, on the side that profits from the move |
+| **Wash trading** | Trading with yourself to fake activity or volume | Two different accounts of one beneficial owner buy and sell the same stock within *N* seconds at a near-identical price |
+| **Spoofing** | Placing orders you never intend to execute, to move the price | Large order cancelled within *T* seconds, and the same account gets an execution on the opposite side within *W* seconds of placing it |
+| **Ramping** | Pushing a price up (or down) through aggressive trading | One account makes up at least *X*% of the desk's volume in a window while the desk's trade price moves at least *Y*% in its direction |
+| **Insider dealing** | Trading on important news before it is public | In the 48 hours before a price-moving announcement, an account's net position on the side that profits is at least 3,000 shares and at least 2× its usual daily net position |
 
 ---
 
@@ -93,6 +93,17 @@ Timestamps are naive New York exchange time. In `trades`, one order id is empty 
 One SQL file per rule in `sql/rules/` (wash trading, spoofing, ramping, insider dealing). Thresholds live in `config.yaml` and are passed to DuckDB as query parameters, so they can be tuned without touching the logic. Each rule writes to a common `trade_alerts` table:
 
 `alert_id, rule, account_id, symbol, ts_start, ts_end, score, evidence_ids, status`
+
+The rules read a `legs` view (one row per desk side of a trade). `evidence_ids` holds the order and trade ids behind the alert, and every alert starts as `open`.
+
+| Rule | One alert per | `score` |
+|---|---|---|
+| Wash trading | beneficial owner, symbol and day (`account_id` is the lowest of the accounts involved) | matched buy/sell pairs |
+| Spoofing | opposite-side fill (layered orders share it) | cancelled quantity / minimum order size |
+| Ramping | run of overlapping flagged windows | highest volume share, % |
+| Insider dealing | account and event | position / usual daily net position |
+
+"Usual daily net position" is the average, over every symbol and day the account traded, of the absolute difference between shares bought and sold. It uses the whole week and never the planted answers. The look-back counts calendar hours, so on a Monday it would not reach back to Friday (the simulated week has one Monday, its first day).
 
 ### 5.2 Evaluation
 Every alert is compared with `ground_truth`:

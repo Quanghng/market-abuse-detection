@@ -72,3 +72,11 @@ CREATE TABLE IF NOT EXISTS trade_alerts (
     evidence_ids VARCHAR[],
     status       VARCHAR NOT NULL DEFAULT 'open'
 );
+
+-- One row per desk side of a trade (an internal cross gives two rows). Used by sql/rules/.
+CREATE OR REPLACE VIEW legs AS
+SELECT t.trade_id, t.ts, t.symbol, t.qty, t.price, o.order_id, o.account_id, o.side
+FROM trades t JOIN orders o ON o.order_id = t.buy_order_id
+UNION ALL
+SELECT t.trade_id, t.ts, t.symbol, t.qty, t.price, o.order_id, o.account_id, o.side
+FROM trades t JOIN orders o ON o.order_id = t.sell_order_id;

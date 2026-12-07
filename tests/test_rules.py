@@ -1,0 +1,86 @@
+"""Each rule on a hand-built DB: one case that must fire, one hard negative that must not."""
+import duckdb
+import pytest
+
+from src.common import load_config, repo_path
+from src.run_rules import build_alerts, run_rule
+
+
+@pytest.fixture
+def con():
+    cfg = load_config()
+    db = duckdb.connect()
+    db.execute(repo_path(cfg["paths"]["schema"]).read_text(encoding="utf-8"))
+    for acc, owner in [("A1", "O1"), ("A2", "O1"), ("B1", "O2"), ("B2", "O3")]:
+        db.execute("INSERT INTO accounts VALUES (?, ?, 'TR', 'd', 'c')", [acc, owner])
+    return db
+
+
+def order(db, oid, ts, acct, side, qty, status="filled", cancel=None):
+    db.execute("INSERT INTO orders VALUES (?, ?, ?, 'AAA', ?, ?, 100, ?, ?)",
+               [oid, f"2026-12-01 {ts}", acct, side, qty, status, cancel and f"2026-12-01 {cancel}"])
+
+
+def fill(db, n, ts, acct, side, qty=100, price=100.0):
+    """Filled order O<n> plus its trade T<n> against an outside counterparty."""
+    order(db, f"O{n}", ts, acct, side, qty)
+    legs = [f"O{n}", None] if side == "buy" else [None, f"O{n}"]
+    db.execute("INSERT INTO trades VALUES (?, ?, 'AAA', ?, ?, ?, ?)", [f"T{n}", f"2026-12-01 {ts}", *legs, qty, price])
+
+
+def alerts(db, rule):
+    return run_rule(db, load_config(), rule)
+
+
+def test_wash_fires_across_accounts_of_one_owner_only(con):
+    fill(con, 1, "10:00:00", "A1", "buy")
+    fill(con, 2, "10:00:20", "A2", "sell")
+    fill(con, 3, "11:00:00", "B1", "buy")   # same account both ways: day trading
+    fill(con, 4, "11:00:20", "B1", "sell")
+    out = alerts(con, "wash_trading")
+    assert list(out["account_id"]) == ["A1"]
+    assert list(out["evidence_ids"][0]) == ["O1", "O2", "T1", "T2"]
+
+
+def test_spoofing_needs_an_opposite_side_fill(con):
+    order(con, "S1", "10:00:00", "B1", "buy", 8000, "cancelled", "10:00:05")
+    order(con, "S2", "10:00:01", "B1", "buy", 8000, "cancelled", "10:00:06")  # layered
+    fill(con, 1, "10:00:30", "B1", "sell")
+    order(con, "N1", "11:00:00", "B2", "buy", 8000, "cancelled", "11:00:05")  # cancel/replace
+    fill(con, 2, "11:00:10", "B2", "buy", 8000)
+    out = alerts(con, "spoofing")
+    assert list(out["account_id"]) == ["B1"]
+    assert list(out["evidence_ids"][0]) == ["O1", "S1", "S2", "T1"]
+
+
+def test_ramping_needs_a_price_move(con):
+    for i, price in enumerate([100.0, 100.4, 100.8, 101.2]):
+        fill(con, i, f"10:0{i}:00", "B1", "buy", 1000, price)
+    for i in range(4):  # same volume share, flat price (TWAP-like)
+        fill(con, 10 + i, f"12:0{i}:00", "B2", "buy", 1000, 100.0)
+    out = alerts(con, "ramping")
+    assert list(out["account_id"]) == ["B1"]  # overlapping windows merged into one alert
+    assert {"T0", "T3"} <= set(out["evidence_ids"][0])
+
+
+def test_insider_needs_an_unusually_large_position_on_the_winning_side(con):
+    con.execute("INSERT INTO events VALUES ('AAA', '2026-12-02 12:00:00', 'earnings', 2.0)")
+    n = 0
+    for day in range(20, 26):  # quiet history: both accounts usually net 100 shares a day
+        for acct in ("B1", "B2"):
+            fill(con, n, "10:00:00", acct, "buy")
+            con.execute("UPDATE trades SET ts = ? WHERE trade_id = ?", [f"2026-11-{day} 10:00:00", f"T{n}"])
+            n += 1
+    fill(con, 100, "15:00:00", "B1", "buy", 6000)   # the day before the event
+    fill(con, 101, "15:00:00", "B2", "buy", 6000)   # large but sold back: no net position
+    fill(con, 102, "15:30:00", "B2", "sell", 6000)
+    out = alerts(con, "insider_dealing")
+    assert list(out["account_id"]) == ["B1"]
+    assert list(out["evidence_ids"][0]) == ["O100", "T100"]
+
+
+def test_alert_ids_and_empty_run(con):
+    assert build_alerts(con, load_config()).empty
+    fill(con, 1, "10:00:00", "A1", "buy")
+    fill(con, 2, "10:00:20", "A2", "sell")
+    assert list(build_alerts(con, load_config())["alert_id"]) == ["A-000001"]

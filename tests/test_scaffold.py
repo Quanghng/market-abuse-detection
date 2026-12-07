@@ -32,7 +32,7 @@ def test_config_has_every_section_and_rule_threshold():
     cfg = load_config()
     for key in ["seed", "paths", "market", "desk", "planted", "hard_negatives", "rules", "evaluation", "export"]:
         assert key in cfg, f"config missing {key}"
-    assert set(cfg["rules"]) == {"wash_trading", "spoofing", "ramping"}
+    assert set(cfg["rules"]) == {"wash_trading", "spoofing", "ramping", "insider_dealing"}
     assert 0 < cfg["evaluation"]["tune_days"] < 5
 
 
