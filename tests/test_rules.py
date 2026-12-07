@@ -53,11 +53,14 @@ def test_spoofing_needs_an_opposite_side_fill(con):
     assert list(out["evidence_ids"][0]) == ["O1", "S1", "S2", "T1"]
 
 
-def test_ramping_needs_a_price_move(con):
+def test_ramping_needs_several_trades_and_a_price_move(con):
     for i, price in enumerate([100.0, 100.4, 100.8, 101.2]):
         fill(con, i, f"10:0{i}:00", "B1", "buy", 1000, price)
     for i in range(4):  # same volume share, flat price (TWAP-like)
         fill(con, 10 + i, f"12:0{i}:00", "B2", "buy", 1000, 100.0)
+    fill(con, 20, "14:00:00", "A1", "sell", 100, 100.0)
+    fill(con, 21, "14:01:00", "A2", "buy", 1000, 101.0)  # two trades only
+    fill(con, 22, "14:02:00", "A2", "buy", 1000, 102.0)
     out = alerts(con, "ramping")
     assert list(out["account_id"]) == ["B1"]  # overlapping windows merged into one alert
     assert {"T0", "T3"} <= set(out["evidence_ids"][0])

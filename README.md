@@ -41,7 +41,7 @@ flowchart LR
 |---|---|---|
 | **Wash trading** | Trading with yourself to fake activity or volume | Two different accounts of one beneficial owner buy and sell the same stock within *N* seconds at a near-identical price |
 | **Spoofing** | Placing orders you never intend to execute, to move the price | Large order cancelled within *T* seconds, and the same account gets an execution on the opposite side within *W* seconds of placing it |
-| **Ramping** | Pushing a price up (or down) through aggressive trading | One account makes up at least *X*% of the desk's volume in a window while the desk's trade price moves at least *Y*% in its direction |
+| **Ramping** | Pushing a price up (or down) through aggressive trading | With at least 3 trades on one side, an account makes up at least *X*% of the desk's volume in a window while the desk's trade price moves at least *Y*% in its direction |
 | **Insider dealing** | Trading on important news before it is public | In the 48 hours before a price-moving announcement, an account's net position on the side that profits is at least 3,000 shares and at least 2× its usual daily net position |
 
 ---
@@ -109,8 +109,9 @@ The rules read a `legs` view (one row per desk side of a trade). `evidence_ids` 
 Every alert is compared with `ground_truth`:
 
 - Precision, recall and F1 **per rule**: an alert is correct if its evidence contains a planted order or trade of the same abuse type; a planted case is found if at least one alert hits it
-- Precision/recall curve for each key threshold
-- Thresholds are tuned on the first 2 days; final metrics are reported on the last 3
+- Precision and recall for each value of the key thresholds, on the tuning days only
+- Thresholds are tuned on the first 2 days; final metrics are reported on the last 3. An alert belongs to the day of its last trade or cancel, a planted case to the day of its last order or trade; a case counts as found even if the alert falls in the other split
+- `src/evaluate.py` writes `data/output/metrics.csv`, `data/output/threshold_sweeps.csv` and `docs/threshold_curves.png`, and logs a suggested value per threshold (best F2, which favours recall). It never edits `config.yaml`
 
 > Recall is prioritized: in surveillance, a missed case costs far more than a false alarm. Precision is still tracked, because too many false alarms overwhelm analysts.
 
@@ -118,14 +119,23 @@ Every alert is compared with `ground_truth`:
 
 ## 6. Results
 
-> *Fill in after running `make evaluate`.*
+Test split (2026-12-02 to 2026-12-04), seed 42, thresholds as in `config.yaml`:
 
-| Detector | Precision | Recall | F1 | Alerts |
-|---|---|---|---|---|
-| Wash trading (SQL) | – | – | – | – |
-| Spoofing (SQL) | – | – | – | – |
-| Ramping (SQL) | – | – | – | – |
-| Insider dealing (SQL) | – | – | – | – |
+| Detector | Precision | Recall | F1 | Alerts | Cases found |
+|---|---|---|---|---|---|
+| Wash trading (SQL) | 0.35 | 0.89 | 0.50 | 46 | 16 of 18 |
+| Spoofing (SQL) | 0.92 | 0.61 | 0.73 | 12 | 11 of 18 |
+| Ramping (SQL) | 1.00 | 1.00 | 1.00 | 9 | 9 of 9 |
+| Insider dealing (SQL) | 0.08 | 0.45 | 0.14 | 73 | 5 of 11 |
+
+How to read this:
+
+- **Wash trading** finds most cases, but about two alerts in three are innocent buy/sell pairs between accounts of one owner.
+- **Spoofing** alerts are nearly always right, but the rule misses cases that fall outside its limits.
+- **Ramping**'s perfect score says the planted pattern is easy to separate in this simulated desk, not that real ramping would be.
+- **Insider dealing** is weak: from trades alone, a lucky large position looks like an informed one.
+
+![Precision and recall by threshold on the tuning days](docs/threshold_curves.png)
 
 ---
 
@@ -165,12 +175,12 @@ market-abuse-detection-llm/
 │   ├── fetch_market_data.py
 │   ├── generate_desk.py        # accounts, orders, trades + planted cases
 │   ├── run_rules.py
-│   ├── evaluate.py
+│   ├── evaluate.py             # precision/recall per rule, threshold curves
 │   └── export_powerbi.py       # CSV/Parquet exports for Power BI
 ├── tests/                      # pytest: schema, rules on hand-built fixtures, ...
 ├── dashboards/
 │   └── trade_surveillance.pbix
-├── docs/screenshots/
+├── docs/                       # threshold_curves.png, screenshots/
 ├── Makefile
 ├── requirements.txt
 └── .env.example                # optional ALPACA keys (never commit .env)

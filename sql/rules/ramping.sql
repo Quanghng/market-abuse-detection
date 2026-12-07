@@ -1,5 +1,5 @@
--- Ramping: in a rolling window ending at one of its trades, an account holds a large share of
--- the desk's volume on one side while the desk trade price moves in that direction.
+-- Ramping: in a rolling window ending at one of its trades, an account makes several trades on one
+-- side that are a large share of the desk's volume, while the desk trade price moves that way.
 -- Overlapping flagged windows are merged into one alert. score = highest volume share (%).
 WITH windows AS (  -- one window per (trade, account) as window end
     SELECT e.trade_id AS end_trade, e.account_id, e.symbol, e.side, e.ts AS end_ts, e.price AS end_price,
@@ -10,7 +10,7 @@ WITH windows AS (  -- one window per (trade, account) as window end
     GROUP BY ALL
 ), own AS (        -- the account's own trades inside each window
     SELECT w.end_trade, w.account_id, w.symbol, w.side, w.end_ts, w.end_price, w.start_price, w.desk_qty,
-           sum(l.qty) AS own_qty, min(l.ts) AS first_ts,
+           sum(l.qty) AS own_qty, count(*) AS n_trades, min(l.ts) AS first_ts,
            flatten(list([l.trade_id, l.order_id])) AS ids
     FROM windows w JOIN legs l
       ON l.account_id = w.account_id AND l.symbol = w.symbol AND l.side = w.side
@@ -18,7 +18,8 @@ WITH windows AS (  -- one window per (trade, account) as window end
     GROUP BY ALL
 ), flagged AS (
     SELECT *, 100.0 * own_qty / desk_qty AS share_pct FROM own
-    WHERE 100.0 * own_qty / desk_qty >= $min_volume_share_pct
+    WHERE n_trades >= $min_trades
+      AND 100.0 * own_qty / desk_qty >= $min_volume_share_pct
       AND (end_price / start_price - 1) * 100 * CASE side WHEN 'buy' THEN 1 ELSE -1 END >= $min_price_move_pct
 ), marked AS (     -- 1 where a window does not overlap any earlier one
     SELECT *, CASE WHEN first_ts <= max(end_ts) OVER (
