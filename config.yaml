@@ -10,7 +10,6 @@ paths:
   docs_dir: docs
   schema: sql/schema.sql
   rules_dir: sql/rules
-  link_sql: sql/link_cases.sql
 
 market:
   # yfinance only serves 1-minute bars for the last ~30 days: refetching these dates
@@ -25,8 +24,6 @@ market:
   fetch_retries: 1
   retry_wait_seconds: 5
   raw_file: market_bars.csv.gz
-  company_names: {AAPL: Apple, MSFT: Microsoft, NVDA: Nvidia, AMZN: Amazon, META: Meta,
-                  TSLA: Tesla, JPM: JPMorgan, AMD: AMD}  # used in chat text; ticker if missing
 
 # Ranges {min, max} are sampled uniformly. Planted shapes deliberately straddle the rule
 # thresholds below, so detection is imperfect, as with real abuse.
@@ -78,12 +75,6 @@ planted:                           # ~1-2 % of orders; cases round-robin across 
     orders: {min: 1, max: 4}
     qty: {min: 500, max: 5000}
     trade_before_event_minutes: {min: 5, max: 600}  # trading minutes
-  collusion:
-    cases: 15                      # two traders, different owners, same side, walking price
-    orders_per_trader: {min: 5, max: 12}
-    qty: {min: 500, max: 2500}
-    window_minutes: {min: 5, max: 20}
-    move_pct: {min: 0.3, max: 1.5}
 
 hard_negatives:
   busy_innocent_accounts: 5        # very active, never used for planted abuse
@@ -105,22 +96,11 @@ hard_negatives:
     same_side_probability: 0.5     # same side within seconds; else opposite side far apart
     same_side_gap_seconds: {min: 0, max: 30}
     opposite_gap_seconds: {min: 120, max: 3600}
-
-messages:
-  n_messages: 3000                   # total, including planted messages and hard negatives
-  channels: [chat, email, voice_transcript]
-  channel_probs: [0.7, 0.2, 0.1]
-  chat_hours: {start: "08:00", end: "17:30"}
-  n_external_contacts: 15            # brokers and clients outside the desk (EXT001...)
-  external_share: 0.2                # share of normal chatter with an external contact
-  chat_lots: {min: 5, max: 500}      # order sizes quoted in chatter, in lots
-  lot_size: 100
-  tip_from_external_probability: 0.7 # else the tip comes from another trader on the desk
-  tip_before_trade_minutes: {min: 10, max: 240}
-  collusion_messages: {min: 2, max: 4}
-  collusion_lead_minutes: {min: 5, max: 90}  # first message before the case's first trade
-  suspicious_sounding_innocent: 120  # public news, jokes, already-public gossip, post-event talk
-  event_talk_min_after_minutes: 5    # post-event talk starts this long after the event
+  pre_event_trades:                # large trades before events that are not insider dealing
+    count: 40
+    qty: {min: 500, max: 5000}
+    trade_before_event_minutes: {min: 5, max: 600}  # trading minutes
+    with_move_probability: 0.5     # half happen to be on the right side of the move
 
 rules:
   wash_trading:
@@ -135,38 +115,12 @@ rules:
     min_volume_share_pct: 30
     min_price_move_pct: 0.5
 
-llm:
-  model: gpt-4o-mini
-  temperature: 0
-  prompt_version: v1
-  prompt_file: prompts/comms_classifier_v1.md
-  max_concurrency: 4
-  max_retries: 1                   # invalid responses retried once, then marked error
-  sample_size: 20                  # dry run before the full dataset
-  usd_per_1m_input_tokens: 0.15
-  usd_per_1m_output_tokens: 0.60
-  alert_min_confidence: 0.5
-
-keyword_baseline:
-  insider_info: [heads up, before the announcement, keep this quiet, not public yet, my contact at, numbers come out]
-  collusion: [push it, hold the bid, keep it up, take turns, between us, same time]
-  suspicious_coordination: [delete this, call me on my mobile, off the record, move to whatsapp]
-  confidence_per_hit: 0.35
-  max_confidence: 0.95
-
-linking:
-  window_hours: 48
-  event_lookahead_hours: 48
-  link_bonus: 0.2                  # a matching trade exists
-  event_bonus: 0.3                 # trades precede a price-moving event
-
 evaluation:
   tune_days: 2                     # thresholds tuned on the first N days, metrics on the rest
   sweeps:
     wash_trading.max_seconds_between_legs: [5, 15, 30, 60, 120, 300]
     spoofing.max_cancel_seconds: [2, 5, 10, 20, 30, 60]
     ramping.min_volume_share_pct: [10, 20, 30, 40, 50, 60]
-    llm.alert_min_confidence: [0.1, 0.3, 0.5, 0.7, 0.9]
 
 export:
   formats: [csv, parquet]

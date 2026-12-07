@@ -16,8 +16,7 @@ def test_planted_cases_match_config(setup):
     n_cases = out["ground_truth"].groupby("abuse_type")["case_id"].nunique().to_dict()
     p = cfg["planted"]
     assert n_cases == {"wash_trading": p["wash_trading"]["cases"], "spoofing": p["spoofing"]["cases"],
-                       "ramping": p["ramping"]["cases"], "collusion": p["collusion"]["cases"],
-                       "insider_dealing": p["insider"]["cases"]}
+                       "ramping": p["ramping"]["cases"], "insider_dealing": p["insider"]["cases"]}
     assert len(out["orders"]) == cfg["desk"]["n_orders"]
 
 

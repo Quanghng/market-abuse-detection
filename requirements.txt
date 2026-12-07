@@ -5,7 +5,5 @@ PyYAML==6.0.4
 python-dotenv==1.2.4
 yfinance==1.8.0
 requests==2.34.2
-openai==3.65.0
-pydantic==2.14.4
 matplotlib==3.11.2
 pytest==9.2.0

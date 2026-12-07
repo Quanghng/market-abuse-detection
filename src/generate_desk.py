@@ -206,30 +206,21 @@ class Desk:
         plan = [(int(self.rng.integers(w)), acct, self.ri(p["qty"])) for _ in range(self.ri(p["orders"]))]
         self.mark(self.walk(g, sym, side, plan, self.rf(p["move_pct"]) / 100), "ramping", case)
 
-    def plant_collusion(self, day: int, case: str) -> None:
-        p = self.cfg["planted"]["collusion"]
-        a = self.pick(self.eligible)
-        others = [x for x in self.eligible if self.info.at[x, "trader_id"] != self.info.at[a, "trader_id"]
-                  and self.info.at[x, "beneficial_owner_id"] != self.info.at[a, "beneficial_owner_id"]]
-        c, sym, side = self.pick(others), self.pick(self.m.symbols), self.side()
-        w = self.ri(p["window_minutes"]) * 60
-        g = self.start(day, w)
-        plan = [(int(self.rng.integers(w)), acct, self.ri(p["qty"]))
-                for acct in (a, c) for _ in range(self.ri(p["orders_per_trader"]))]
-        self.mark(self.walk(g, sym, side, plan, self.rf(p["move_pct"]) / 100), "collusion", case)
-
     def plant_insider(self, event: pd.Series, case: str) -> None:
         p = self.cfg["planted"]["insider"]
         acct = self.pick(self.eligible)
         side = "buy" if event["price_move_pct"] > 0 else "sell"
         ents = []
-        lead_r = p["trade_before_event_minutes"]
-        lead_max = min(lead_r["max"], int(event["g"]) // 60 - 1)  # never before the first open
         for _ in range(self.ri(p["orders"])):
-            g = int(event["g"]) - self.ri({"min": min(lead_r["min"], lead_max), "max": lead_max}) * 60
-            g -= int(self.rng.integers(60))  # off the minute boundary
+            g = self.before(event, p["trade_before_event_minutes"])
             ents += self.filled(g, acct, event["symbol"], side, self.ri(p["qty"]), self.m.price(event["symbol"], g))
         self.mark(ents, "insider_dealing", case)
+
+    def before(self, event: pd.Series, lead_r: Range) -> int:
+        """Random trading second `lead_r` minutes before the event, never before the first open."""
+        lead_max = min(lead_r["max"], int(event["g"]) // 60 - 1)
+        g = int(event["g"]) - self.ri({"min": min(lead_r["min"], lead_max), "max": lead_max}) * 60
+        return g - int(self.rng.integers(60))  # off the minute boundary
 
     # ---- hard negatives ----
     def fast_cancel(self) -> None:
@@ -255,6 +246,16 @@ class Desk:
         for off in sorted(self.rng.integers(0, w, self.ri(p["child_orders"]))):
             gi = g + int(off)
             self.filled(gi, acct, sym, side, self.ri(p["child_qty"]), self.m.price(sym, gi))
+
+    def pre_event(self, events: pd.DataFrame) -> None:
+        """Large innocent trade shortly before an event, in the move's direction or against it."""
+        p = self.cfg["hard_negatives"]["pre_event_trades"]
+        ev = events.iloc[int(self.rng.integers(len(events)))]
+        with_move = self.rng.random() < p["with_move_probability"]
+        side = "buy" if (ev["price_move_pct"] > 0) == with_move else "sell"
+        g = self.before(ev, p["trade_before_event_minutes"])
+        self.filled(g, self.pick(list(self.acc["account_id"])), ev["symbol"], side, self.ri(p["qty"]),
+                    self.m.price(ev["symbol"], g))
 
     def related(self) -> None:
         p = self.cfg["hard_negatives"]["related_accounts"]
@@ -337,7 +338,7 @@ def build_desk(cfg: dict[str, Any], bars: pd.DataFrame) -> dict[str, pd.DataFram
     desk = Desk(cfg, m, accounts, rng)
 
     planters = [("wash_trading", "WASH", desk.plant_wash), ("spoofing", "SPOOF", desk.plant_spoof),
-                ("ramping", "RAMP", desk.plant_ramp), ("collusion", "COL", desk.plant_collusion)]
+                ("ramping", "RAMP", desk.plant_ramp)]
     for key, tag, fn in planters:
         for i in range(cfg["planted"][key]["cases"]):
             fn(i % m.n_days, f"GT-{tag}-{i + 1:03d}")
@@ -346,7 +347,8 @@ def build_desk(cfg: dict[str, Any], bars: pd.DataFrame) -> dict[str, pd.DataFram
 
     hn = cfg["hard_negatives"]
     for fn, n in [(desk.fast_cancel, hn["fast_cancels"]["count"]), (desk.large_institutional, hn["large_institutional"]["count"]),
-                  (desk.twap, hn["twap_programs"]["count"]), (desk.related, hn["related_accounts"]["count"])]:
+                  (desk.twap, hn["twap_programs"]["count"]), (desk.related, hn["related_accounts"]["count"]),
+                  (lambda: desk.pre_event(events), hn["pre_event_trades"]["count"])]:
         for _ in range(n):
             fn()
     desk.background()
