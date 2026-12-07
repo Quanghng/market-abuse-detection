@@ -27,7 +27,8 @@
 - IDs: `TR001` traders, `BO001` owners, `ACC0001` accounts, `ORD0000001` orders and `TRD0000001` trades (assigned in time order). Planted cases use `GT-WASH-001`, `GT-SPOOF-`, `GT-RAMP-`, `GT-INS-`, `GT-COL-`. Detected cases must use a different prefix (e.g. `C-0001`).
 - Abuse type strings in `ground_truth`: `wash_trading`, `spoofing`, `ramping`, `insider_dealing`, `collusion`.
 - `generate_desk.py` works in integer **trading seconds** `g` since the first open (no overnight gaps); `Market.price(sym, g)` is the bar close of that minute.
-- Tests use small synthetic fixtures (no network, no real DB). Generators expose a pure `build_*(cfg, ...)` function for this.
+- Tests use small synthetic fixtures (no network, no real DB). Generators expose a pure `build_*(cfg, ...)` function for this. The shared synthetic-bars desk fixture `setup` lives in `tests/conftest.py`.
+- Messages: `MSG000001` ids in time order; external contacts `EXT001`... (not in `accounts`). `generate_messages` reads the desk tables and replaces only `messages` + message `ground_truth`.
 
 ## Decisions already agreed (do not re-litigate)
 
@@ -52,12 +53,15 @@
 | 1 Scaffolding (config, schema, Makefile, common.py) | done | `e50a251` |
 | 2 Market data (`src/fetch_market_data.py`): 15,600 bars | done | `e5af4a3` |
 | 3 Synthetic desk (`src/generate_desk.py`) | done | `a348a33` |
-| 4 Synthetic communications | **next** | |
-| 5–10 | to do | |
+| 4 Synthetic communications (`src/generate_messages.py`) | done | see `git log` |
+| 5 Trade surveillance rules | **next** | |
+| 6–10 | to do | |
 
 Current desk (seed 42): 88 accounts, 50,000 orders, 20,378 trades, 10 events, 1,652 ground-truth rows (1.76 % of orders planted). Cases: wash 30, spoofing 30, ramping 15, insider 20, collusion 15. Hard negatives: 300 innocent large fast cancels vs 39 planted; 136 innocent different-account same-owner buy/sell pairs within 60 s vs 91 planted. 9 tests pass.
 
-To rebuild the DB from scratch: `python -m src.fetch_market_data && python -m src.generate_desk` (bars come from the local snapshot).
+Messages (seed 42): 3,000 = 67 planted (insider 20 messages / 20 cases, collusion 47 / 15 cases) + 120 suspicious-sounding innocent + 2,813 normal. All 67 planted messages are linkable (sender or recipient controls a case account trading the symbol within 48 h after). The current `keyword_baseline` lists hit **0** planted messages and 16 hard negatives: revisit them in Phase 6 (user to decide how). 12 tests pass.
+
+To rebuild the DB from scratch: `python -m src.fetch_market_data && python -m src.generate_desk && python -m src.generate_messages` (bars come from the local snapshot).
 
 ## Remaining phases (user's requirements + agreed approach)
 

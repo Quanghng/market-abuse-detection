@@ -25,6 +25,8 @@ market:
   fetch_retries: 1
   retry_wait_seconds: 5
   raw_file: market_bars.csv.gz
+  company_names: {AAPL: Apple, MSFT: Microsoft, NVDA: Nvidia, AMZN: Amazon, META: Meta,
+                  TSLA: Tesla, JPM: JPMorgan, AMD: AMD}  # used in chat text; ticker if missing
 
 # Ranges {min, max} are sampled uniformly. Planted shapes deliberately straddle the rule
 # thresholds below, so detection is imperfect, as with real abuse.
@@ -105,10 +107,20 @@ hard_negatives:
     opposite_gap_seconds: {min: 120, max: 3600}
 
 messages:
-  n_messages: 3000
+  n_messages: 3000                   # total, including planted messages and hard negatives
   channels: [chat, email, voice_transcript]
+  channel_probs: [0.7, 0.2, 0.1]
+  chat_hours: {start: "08:00", end: "17:30"}
+  n_external_contacts: 15            # brokers and clients outside the desk (EXT001...)
+  external_share: 0.2                # share of normal chatter with an external contact
+  chat_lots: {min: 5, max: 500}      # order sizes quoted in chatter, in lots
+  lot_size: 100
+  tip_from_external_probability: 0.7 # else the tip comes from another trader on the desk
   tip_before_trade_minutes: {min: 10, max: 240}
-  suspicious_sounding_innocent: 120  # public news, jokes, already-public gossip
+  collusion_messages: {min: 2, max: 4}
+  collusion_lead_minutes: {min: 5, max: 90}  # first message before the case's first trade
+  suspicious_sounding_innocent: 120  # public news, jokes, already-public gossip, post-event talk
+  event_talk_min_after_minutes: 5    # post-event talk starts this long after the event
 
 rules:
   wash_trading:

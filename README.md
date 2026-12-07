@@ -72,7 +72,7 @@ Bars come from yfinance by default, or from Alpaca (IEX feed) when `ALPACA_API_K
 | `accounts` | account_id, beneficial_owner_id, trader_id, desk, client_type |
 | `orders` | order_id, ts, account_id, symbol, side, qty, limit_price, status, cancel_ts |
 | `trades` | trade_id, ts, symbol, buy_order_id, sell_order_id, qty, price |
-| `messages` | message_id, ts, sender_trader_id, recipient_trader_id, channel, text |
+| `messages` | message_id, ts, sender_trader_id, recipient_trader_id, channel, text (external contacts are `EXT...`) |
 | `events` | symbol, ts, event_type (e.g. earnings), price_move_pct |
 | `ground_truth` | entity_id, entity_type (order / trade / message), abuse_type, case_id |
 
@@ -102,6 +102,15 @@ Timestamps are naive New York exchange time. In `trades`, one order id is empty 
 - **Planted abuse** has its own shape parameters in `config.yaml` (`planted:`), independent of the rule thresholds (`rules:`), and deliberately straddling them: some planted cases fall outside the thresholds, as real abuse would.
 - **Hard negatives:** large orders cancelled within seconds with no opposite-side fill (some re-entered on the same side), large institutional orders, TWAP programs with high volume share, same-owner accounts trading the same side within seconds or opposite sides far apart, and accounts buying and selling the same stock within a minute (day trading; the wash rule only pairs *different* accounts of one owner).
 - Cases are spread round-robin across all days so both the tuning and the test split contain every abuse type. Same seed → identical tables.
+
+### How the chats are simulated (`src/generate_messages.py`)
+
+- **Normal chatter** (~94 %): market color, order handling, admin, small talk, and messages with brokers and clients outside the desk (`EXT001`...).
+- **Planted messages** come from the desk's ground truth and carry the **same `case_id`** as the planted trades:
+  - *Insider dealing:* one tip per case, sent to the trader of the insider account 10–240 minutes before the first trade. It names the symbol (ticker or company name), the coming event, its direction and its timing. The tip comes from an external contact or from another trader.
+  - *Collusion:* 2–4 messages between the two traders of the case, starting before the first trade and continuing during the trading window.
+- **Hard negatives** (120): talk about the events *after* they happened, jokes, gossip that is already public, and legitimate coordination (client programs, internal crosses). They use some of the same vocabulary as the planted messages.
+- Templates with varied slots only, no LLM rephrasing. Same seed → identical messages.
 
 ---
 
@@ -248,7 +257,7 @@ Without an OpenAI key, `make detect` falls back to a keyword baseline for comms.
 |---|---|
 | Market data (Alpaca free plan / yfinance) | $0 |
 | Power BI Desktop | $0 |
-| LLM: generating + classifying ~3,000 messages with gpt-4o-mini | < $1 per full run |
+| LLM: classifying ~3,000 messages with gpt-4o-mini | < $1 per full run |
 
 Results are cached, so re-running the pipeline does not call the API again. A $5 spending limit on the API account is more than enough.
 
