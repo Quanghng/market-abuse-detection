@@ -42,6 +42,7 @@
 8. **Alert status:** rules write `open`. Any `closed` / `escalated` comes only from a clearly labelled **simulated analyst review** in the Power BI export (uses ground truth, export only, never seen by the rules). The user has **not confirmed** this yet: ask before implementing the exports (the alternative is keeping every alert `open`).
 9. **Wash rule:** buyer and seller must be **different accounts** of the same beneficial owner. The same account buying and selling within a minute is day trading (229 such innocent pairs exist).
 10. **Planted shapes are independent of rule thresholds** (`planted:` vs `rules:` in config) and deliberately straddle them, so recall < 100 % is expected and fine.
+11. **Insider rule concept** (user said "OK", 2026-12-07): flag an account that, in a look-back window before an event, builds a net position in that symbol on the side that profits from the move, **and** that position is much larger than the account's usual activity. Rejected alternative: a fixed size limit (simpler, but drowns in lucky trades, see hard-negative counts below). Exact thresholds (look-back, size multiple, minimum size) are not chosen yet: propose them with the SQL in Phase 5.
 
 ## Status
 
@@ -50,7 +51,7 @@
 | 1 Scaffolding (config, schema, Makefile, common.py) | done | `e50a251` |
 | 2 Market data (`src/fetch_market_data.py`): 15,600 bars | done | `e5af4a3` |
 | 3 Synthetic desk (`src/generate_desk.py`) | done | `a348a33` |
-| 4 (was: synthetic chats, `db9e7ed`) replaced by the scope change: comms/LLM/collusion removed, pre-event hard negatives added | done | see `git log` |
+| 4 (was: synthetic chats, `db9e7ed`) replaced by the scope change: comms/LLM/collusion removed, pre-event hard negatives added | done | `5bc0cf1` |
 | 5 Trade surveillance rules | **next** | |
 | 6–8 | to do | |
 
@@ -62,11 +63,15 @@ Current desk (seed 42): 88 accounts, 50,000 orders, 20,245 trades, 10 events, 1,
 
 To rebuild the DB from scratch: `python -m src.fetch_market_data && python -m src.generate_desk` (bars come from the local snapshot). Delete `data/surveillance.duckdb` first if it still holds the old comms tables.
 
+## Next session: start here
+
+Phase 5. The DB is built and current (`data/surveillance.duckdb`, desk from commit `5bc0cf1`). Nothing is pushed since `7b86d86`: push only when the user says so.
+
 ## Remaining phases (user's requirements + agreed approach)
 
 **Phase 5: Trade surveillance rules**
 - One SQL file per rule in `sql/rules/` (`wash_trading.sql`, `spoofing.sql`, `ramping.sql`, `insider_dealing.sql`), thresholds from `config.yaml` (`rules:`) passed as **DuckDB parameters** (`$name`), no string-built SQL with user input.
-- Insider rule: an account's net quantity in a symbol on the profitable side within a look-back before an event, compared with a size threshold and/or the account's usual activity. Propose the exact definition to the user before building it, and add `rules.insider_dealing` thresholds and an `evaluation.sweeps` entry.
+- Insider rule: follow decision 11. Add `rules.insider_dealing` thresholds and an `evaluation.sweeps` entry; "usual activity" must be measured without looking at ground truth (e.g. the account's own average traded quantity in the symbol, or across symbols, over the whole week).
 - `src/run_rules.py` runs them and writes `trade_alerts` with `evidence_ids` and a `score`.
 - pytest for each rule on small hand-built fixtures: one case that must fire, one hard negative that must not.
 
