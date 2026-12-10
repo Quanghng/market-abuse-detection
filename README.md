@@ -115,6 +115,9 @@ Every alert is compared with `ground_truth`:
 - Thresholds are tuned on the first 2 days; final metrics are reported on the last 3. An alert belongs to the day of its last trade or cancel, a planted case to the day of its last order or trade; a case counts as found even if the alert falls in the other split
 - `src/evaluate.py` writes `data/output/metrics.csv`, `data/output/threshold_sweeps.csv` and `docs/threshold_curves.png`, and logs a suggested value per threshold (best F2, which favours recall). It never edits `config.yaml`
 
+### 5.3 Analyst feedback loop
+`src/feedback.py` takes the reviewed alerts (closed = false alarm, escalated = real), and for each rule suggests the highest minimum `score` that still keeps at least 90 % of the escalated alerts (`feedback.keep_escalated`). It prints the precision before and after and writes `data/output/feedback.csv`; it never edits `config.yaml`. The reviews are the simulated ones from the Power BI export (they read the planted answers), so this demonstrates the mechanism rather than a real analyst's judgement. Example from the current run: ramping precision 0.67 → 0.79 for the loss of one escalated alert; wash trading and spoofing gain nothing.
+
 > Recall is prioritized: in surveillance, a missed case costs far more than a false alarm. Precision is still tracked, because too many false alarms overwhelm analysts.
 
 ---
@@ -180,6 +183,7 @@ market-abuse-detection-llm/
 │   ├── fetch_market_data.py
 │   ├── generate_desk.py        # accounts, orders, trades + planted cases
 │   ├── run_rules.py
+│   ├── feedback.py             # suggested minimum scores from reviewed alerts
 │   ├── evaluate.py             # precision/recall per rule, threshold curves
 │   └── export_powerbi.py       # CSV/Parquet exports for Power BI
 ├── tests/                      # pytest: schema, rules on hand-built fixtures, ...
@@ -237,7 +241,6 @@ Everything runs locally; no paid API is needed.
 
 - Add communications surveillance (e.g. a classifier on trader chats) and link flagged messages to trade alerts
 - Add an ML model (e.g. Random Forest + SHAP) on trade features to compare with the rules
-- Add an analyst feedback loop: closed false positives used to tune thresholds
 - Add a VBA/Excel reconciliation module between front-office and back-office trade files
 
 ---

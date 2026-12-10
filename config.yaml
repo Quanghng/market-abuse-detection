@@ -147,6 +147,9 @@ evaluation:
     insider_dealing.min_size_multiple: [1, 1.5, 2, 2.5, 3, 4]
     marking_close.min_volume_share_pct: [10, 20, 30, 40, 50, 60]
 
+feedback:
+  keep_escalated: 0.9              # the suggested minimum score may lose at most 10 % of escalated alerts
+
 export:
   formats: [csv, parquet]
   simulated_review: true           # analyst dispositions from ground truth, export only

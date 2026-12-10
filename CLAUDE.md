@@ -56,6 +56,7 @@
 | 6 Evaluation (`src/evaluate.py`), plus ramping `min_trades: 3` (user approved) | done | `d3a1e01` |
 | 7 Power BI exports (`src/export_powerbi.py`, `dashboards/POWER_BI_GUIDE.md`) | done (decision 8 confirmed) | `e362bf6` |
 | 8 Final check: clean clone reproduces 212 alerts, 16 tests pass, README §6 numbers match `metrics.csv` | done | `f3d49ec` |
+| 10 Analyst feedback loop (`src/feedback.py`, README §5.3, second §12 item), added to `make evaluate` | done | this commit |
 | 9 Extra rule "marking the close" (README §12 item; user chose it 2026-12-10): `sql/rules/marking_close.sql`, planter `GT-CLOSE-`, hard negative `closing_twap`. Changes the desk and all numbers | done | this commit |
 
 Current desk (seed 42, after phase 9): 88 accounts, 50,000 orders, 20,384 trades, 10 events, 1,432 ground-truth rows (1.54 % of orders planted), 222 alerts, 17 tests. Cases: wash 30, spoofing 30, ramping 15, marking_close 20, insider 20. The hard-negative counts below were measured before phase 9 and are approximate now. Marking-close threshold (share 20 %) chosen on tune days; planted close cases also trip the ramping rule (ramping test precision 1.00 → 0.60), documented in README §6. Hard negatives, counted on this desk:

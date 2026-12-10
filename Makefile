@@ -12,6 +12,7 @@ detect:
 evaluate:
 	$(PY) -m src.evaluate
 	$(PY) -m src.export_powerbi
+	$(PY) -m src.feedback
 
 test:
 	$(PY) -m pytest -q
