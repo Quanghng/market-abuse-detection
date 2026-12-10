@@ -117,6 +117,7 @@ rules:
   wash_trading:
     max_seconds_between_legs: 60
     max_price_diff_pct: 0.05
+    max_qty_diff_pct: 0             # legs must match in size; chosen on the tune days (best F2)
   spoofing:
     min_order_qty: 5000
     max_cancel_seconds: 10
@@ -142,6 +143,7 @@ evaluation:
   suggest_beta: 2                  # F-beta for suggested thresholds; >1 favours recall
   sweeps:
     wash_trading.max_seconds_between_legs: [5, 15, 30, 60, 120, 300]
+    wash_trading.max_qty_diff_pct: [0, 1, 5, 10, 25, 50]
     spoofing.max_cancel_seconds: [2, 5, 10, 20, 30, 60]
     ramping.min_volume_share_pct: [10, 20, 30, 40, 50, 60]
     ramping.min_trades: [1, 2, 3, 4, 5, 8]

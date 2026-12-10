@@ -42,6 +42,15 @@ def test_wash_fires_across_accounts_of_one_owner_only(con):
     assert list(out["evidence_ids"][0]) == ["O1", "O2", "T1", "T2"]
 
 
+def test_wash_needs_legs_of_the_same_size(con):
+    fill(con, 1, "10:00:00", "A1", "buy", 500)
+    fill(con, 2, "10:00:20", "A2", "sell", 500)   # position unchanged: wash
+    fill(con, 3, "11:00:00", "A1", "buy", 500)
+    fill(con, 4, "11:00:20", "A2", "sell", 1200)  # different sizes: ordinary trading
+    out = alerts(con, "wash_trading")
+    assert len(out) == 1 and list(out["evidence_ids"][0]) == ["O1", "O2", "T1", "T2"]
+
+
 def test_spoofing_needs_an_opposite_side_fill(con):
     order(con, "S1", "10:00:00", "B1", "buy", 8000, "cancelled", "10:00:05")
     order(con, "S2", "10:00:01", "B1", "buy", 8000, "cancelled", "10:00:06")  # layered

@@ -39,7 +39,7 @@ flowchart LR
 
 | Type | Plain-language definition | How it is detected here |
 |---|---|---|
-| **Wash trading** | Trading with yourself to fake activity or volume | Two different accounts of one beneficial owner buy and sell the same stock within *N* seconds at a near-identical price |
+| **Wash trading** | Trading with yourself to fake activity or volume | Two different accounts of one beneficial owner buy and sell the same number of shares of the same stock within *N* seconds at a near-identical price |
 | **Spoofing** | Placing orders you never intend to execute, to move the price | Large order cancelled within *T* seconds, and the same account gets an execution on the opposite side within *W* seconds of placing it |
 | **Ramping** | Pushing a price up (or down) through aggressive trading | With at least 3 trades on one side, an account makes up at least *X*% of the desk's volume in a window while the desk's trade price moves at least *Y*% in its direction |
 | **Marking the close** | Trading right before the closing bell to push the closing price, which is used to value positions | In the last 10 minutes of the session (from 15:50), with at least 3 trades on one side, an account makes up at least *X*% of the desk's volume in the symbol while the desk's trade price moves at least *Y*% in its direction |
@@ -128,7 +128,7 @@ Test split (2026-12-02 to 2026-12-04), seed 42, thresholds as in `config.yaml`:
 
 | Detector | Precision | Recall | F1 | Alerts | Cases found |
 |---|---|---|---|---|---|
-| Wash trading (SQL) | 0.37 | 0.89 | 0.52 | 43 | 16 of 18 |
+| Wash trading (SQL) | 1.00 | 0.89 | 0.94 | 16 | 16 of 18 |
 | Spoofing (SQL) | 0.92 | 0.61 | 0.73 | 12 | 11 of 18 |
 | Ramping (SQL) | 0.75 | 1.00 | 0.86 | 12 | 9 of 9 |
 | Marking the close (SQL) | 0.78 | 0.58 | 0.67 | 9 | 7 of 12 |
@@ -136,7 +136,7 @@ Test split (2026-12-02 to 2026-12-04), seed 42, thresholds as in `config.yaml`:
 
 How to read this:
 
-- **Wash trading** finds most cases, but about two alerts in three are innocent buy/sell pairs between accounts of one owner.
+- **Wash trading** finds most cases. Innocent buy/sell pairs between accounts of one owner used to make up about two alerts in three; requiring both legs to be the same number of shares (so the owner's position does not change) removed them: test alerts 43 → 16, precision 0.37 → 1.00, no case lost. It was chosen on the tune days, where it beat "at least 2 matched pairs a day" and "both accounts buy and sell" on F2. Caveat: the simulator always plants wash legs of exactly equal size, so a real wash trader who varies sizes a little would slip through at 0 %; the sweep shows the cost of allowing a tolerance.
 - **Spoofing** alerts are nearly always right, but the rule misses cases that fall outside its limits.
 - **Ramping** finds every case. A bunch of trades that pushes the price at the close also looks like ramping; those alerts are left to the marking-the-close rule (§5.1), which lifted ramping precision from 0.60 to 0.75 without losing a case.
 - **Marking the close** is accurate when it fires; it misses planted cases whose price push or volume share falls under the thresholds. Its volume-share threshold was lowered from 30 % to 20 % on the tune days (the best F2 there), not on the test days.

@@ -1,5 +1,6 @@
 -- Wash trading: two different accounts of one beneficial owner buy and sell the same stock
--- at nearly the same time and price. One alert per owner, symbol and day.
+-- at nearly the same time and price, for the same number of shares (the legs cancel out, so the
+-- owner's position does not change). One alert per owner, symbol and day.
 -- score = number of matched buy/sell pairs.
 WITH owned AS (
     SELECT l.*, a.beneficial_owner_id AS owner_id FROM legs l JOIN accounts a USING (account_id)
@@ -14,6 +15,7 @@ WITH owned AS (
       AND CAST(b.ts AS DATE) = CAST(s.ts AS DATE)
       AND abs(epoch(b.ts) - epoch(s.ts)) <= $max_seconds_between_legs
       AND abs(b.price - s.price) / s.price * 100 <= $max_price_diff_pct
+      AND abs(b.qty - s.qty) / greatest(b.qty, s.qty) * 100 <= $max_qty_diff_pct
 )
 SELECT min(least(buyer, seller)) AS account_id, symbol,
        min(first_ts) AS ts_start, max(last_ts) AS ts_end,

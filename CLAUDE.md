@@ -59,9 +59,10 @@
 | 9 Extra rule "marking the close" (README §12 item; user chose it 2026-12-10): `sql/rules/marking_close.sql`, planter `GT-CLOSE-`, hard negative `closing_twap`. Changes the desk and all numbers | done | `565f8bf` |
 | 10 Analyst feedback loop (`src/feedback.py`, README §5.3, second §12 item), added to `make evaluate` | done | `7dce3c4` |
 | 11 Ramping alerts at the close left to marking_close (user chose it 2026-12-10) | done | `25c1557` |
-| 12 Insider rule: profitable-side trades must average ≥ 1.25× the account's usual trade size (`min_trade_size_multiple`, best tune F2 of 5 candidates). Insider test alerts 65 → 37, precision 0.06 → 0.11, recall 0.40 kept; total alerts 217 → 182 | done, awaiting review | see git log |
+| 12 Insider rule: profitable-side trades must average ≥ 1.25× the account's usual trade size (`min_trade_size_multiple`, best tune F2 of 5 candidates). Insider test alerts 65 → 37, precision 0.06 → 0.11, recall 0.40 kept; total alerts 217 → 182 | done | `ba3f681` |
+| 13 Wash rule: both legs must be the same size (`max_qty_diff_pct: 0`, best tune F2 of 3 candidates). Wash test alerts 43 → 16, precision 0.37 → 1.00, recall 0.89 kept; total alerts 182 → 138 | done, awaiting review | see git log |
 
-Current desk (seed 42, after phase 9): 88 accounts, 50,000 orders, 20,384 trades, 10 events, 1,432 ground-truth rows (1.54 % of orders planted), 182 alerts since phase 12 (217 before), 20 tests. Cases: wash 30, spoofing 30, ramping 15, marking_close 20, insider 20. The hard-negative counts below were measured before phase 9 and are approximate now. Marking-close threshold (share 20 %) chosen on tune days; planted close cases also trip the ramping rule; since phase 11 a ramping alert sharing evidence with a marking-close alert is dropped (`rule_alerts` in `run_rules.py`, ramping test precision 0.60 → 0.75). Phase 11 also found README §6 wash/insider rows stale (46/73 alerts) vs a clean rebuild (43/65); corrected. Hard negatives, counted on this desk:
+Current desk (seed 42, after phase 9): 88 accounts, 50,000 orders, 20,384 trades, 10 events, 1,432 ground-truth rows (1.54 % of orders planted), 138 alerts since phase 13 (182 after phase 12, 217 before), 21 tests. Cases: wash 30, spoofing 30, ramping 15, marking_close 20, insider 20. The hard-negative counts below were measured before phase 9 and are approximate now. Marking-close threshold (share 20 %) chosen on tune days; planted close cases also trip the ramping rule; since phase 11 a ramping alert sharing evidence with a marking-close alert is dropped (`rule_alerts` in `run_rules.py`, ramping test precision 0.60 → 0.75). Phase 11 also found README §6 wash/insider rows stale (46/73 alerts) vs a clean rebuild (43/65); corrected. Hard negatives, counted on this desk:
 - spoofing: 300 innocent large (≥ 5,000) orders cancelled within 10 s vs 39 planted;
 - wash: 139 innocent different-account same-owner buy/sell pairs within 60 s vs 93 planted;
 - insider: 1,119 innocent trades of ≥ 500 shares on the profitable side within 10 calendar hours before an event vs 22 planted (of 50 planted insider trades; the rest are further ahead). A per-trade size rule will drown; the insider rule needs per-account aggregation and/or comparison with the account's usual activity.
@@ -74,7 +75,7 @@ To rebuild the DB from scratch: `python -m src.fetch_market_data && python -m sr
 
 ## Next session: start here
 
-Phase 12 of `PLAN.md` is done and awaits the user's review; next is Phase 13 (wash rule precision). PLAN.md also proposes dropping the comms bullet from README §12: not done, waiting for the user's answer. Build the .pbix after Phase 17. Rebuild with `python -m src.run_rules`, `python -m src.evaluate`, `python -m src.export_powerbi`. Pushed up to `25c1557` (plus the rename commit); push again only when the user says so.
+Phase 13 of `PLAN.md` is done and awaits the user's review; next is Phase 14 (ML features). PLAN.md also proposes dropping the comms bullet from README §12: not done, waiting for the user's answer. Build the .pbix after Phase 17. Rebuild with `python -m src.run_rules`, `python -m src.evaluate`, `python -m src.export_powerbi`. Pushed up to `25c1557` (plus the rename commit); push again only when the user says so.
 
 ## Remaining phases (user's requirements + agreed approach)
 
