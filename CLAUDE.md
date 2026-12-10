@@ -39,7 +39,7 @@
 5. **Events:** created by `generate_desk.py`: the most abnormal real 30-min moves relative to each symbol's own volatility, 2 per day, labelled as fictional announcements. Insider trades are placed before them in the move's direction; the insider rule reads `events`.
 6. **Evaluation:** an alert is a true positive if any of its `evidence_ids` belongs to a planted case of the same abuse type. Precision = TP alerts / alerts; recall = planted cases hit / planted cases.
 7. **Split:** tune thresholds on the first `evaluation.tune_days` (2) days, report final metrics on days 3–5. `evaluate.py` may print a suggested threshold but never rewrites `config.yaml`. Always state which split a number comes from.
-8. **Alert status:** rules write `open`. Any `closed` / `escalated` comes only from a clearly labelled **simulated analyst review** in the Power BI export (uses ground truth, export only, never seen by the rules). The user has **not confirmed** this yet: ask before implementing the exports (the alternative is keeping every alert `open`).
+8. **Alert status:** rules write `open`. Any `closed` / `escalated` comes only from a clearly labelled **simulated analyst review** in the Power BI export (uses ground truth, export only, never seen by the rules). **Confirmed by the user 2026-12-10** (keep it; `export.simulated_review: false` turns it off).
 9. **Wash rule:** buyer and seller must be **different accounts** of the same beneficial owner. The same account buying and selling within a minute is day trading (229 such innocent pairs exist).
 10. **Planted shapes are independent of rule thresholds** (`planted:` vs `rules:` in config) and deliberately straddle them, so recall < 100 % is expected and fine.
 11. **Insider rule concept** (user said "OK", 2026-12-07): flag an account that, in a look-back window before an event, builds a net position in that symbol on the side that profits from the move, **and** that position is much larger than the account's usual activity. Rejected alternative: a fixed size limit (simpler, but drowns in lucky trades, see hard-negative counts below). Exact thresholds (look-back, size multiple, minimum size) are not chosen yet: propose them with the SQL in Phase 5.
@@ -54,8 +54,8 @@
 | 4 (was: synthetic chats, `db9e7ed`) replaced by the scope change: comms/LLM/collusion removed, pre-event hard negatives added | done | `5bc0cf1` |
 | 5 Trade surveillance rules (`sql/rules/`, `src/run_rules.py`, `legs` view) | done | `64fe6bf` |
 | 6 Evaluation (`src/evaluate.py`), plus ramping `min_trades: 3` (user approved) | done | `d3a1e01` |
-| 7 Power BI exports (`src/export_powerbi.py`, `dashboards/POWER_BI_GUIDE.md`) | done, awaiting user review; simulated review (decision 8) built but NOT confirmed by the user | this commit |
-| 8 | next | |
+| 7 Power BI exports (`src/export_powerbi.py`, `dashboards/POWER_BI_GUIDE.md`) | done (decision 8 confirmed) | `e362bf6` |
+| 8 Final check: clean clone reproduces 212 alerts, 16 tests pass, README §6 numbers match `metrics.csv` | done | this commit |
 
 Current desk (seed 42): 88 accounts, 50,000 orders, 20,245 trades, 10 events, 1,154 ground-truth rows (1.26 % of orders planted). Cases: wash 30, spoofing 30, ramping 15, insider 20. Hard negatives, counted on this desk:
 - spoofing: 300 innocent large (≥ 5,000) orders cancelled within 10 s vs 39 planted;
@@ -71,7 +71,7 @@ To rebuild the DB from scratch: `python -m src.fetch_market_data && python -m sr
 
 ## Next session: start here
 
-Phase 8, once the user has reviewed Phase 7. Ask the user to confirm decision 8 (simulated analyst review in the export; `export.simulated_review: false` keeps all alerts open). Rebuild with `python -m src.run_rules` then `python -m src.evaluate`. Pushed up to `1b3a291`; push again only when the user says so.
+All phases done. Remaining is the user's call: push, rename repo, wash `max_seconds_between_legs` 5 vs 60, build the .pbix from `dashboards/POWER_BI_GUIDE.md`. Rebuild with `python -m src.run_rules` then `python -m src.evaluate`. Pushed up to `1b3a291`; push again only when the user says so.
 
 ## Remaining phases (user's requirements + agreed approach)
 
