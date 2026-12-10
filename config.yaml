@@ -10,6 +10,8 @@ paths:
   docs_dir: docs
   schema: sql/schema.sql
   rules_dir: sql/rules
+  features_sql: sql/features.sql
+  labels_sql: sql/labels.sql
 
 market:
   # yfinance only serves 1-minute bars for the last ~30 days: refetching these dates
@@ -138,8 +140,14 @@ rules:
     min_size_multiple: 2           # times the account's usual daily net position per symbol
     min_trade_size_multiple: 1.25  # mean size of the profitable-side trades vs the account's mean trade
 
+features:                          # account x symbol x day table for the ML baseline (never reads ground_truth)
+  fast_cancel_seconds: 10          # an order cancelled this soon after entry counts as a fast cancel
+  same_owner_seconds: 60           # opposite-side trade by another account of the same owner within this gap
+  close_window_start: "15:50"      # trades from this time of day count as closing-window trades
+  event_lookahead_hours: 48        # events further ahead are ignored; hours_to_next_event is capped here
+
 evaluation:
-  tune_days: 2                     # thresholds tuned on the first N days, metrics on the rest
+  tune_days: 2                    # thresholds tuned on the first N days, metrics on the rest
   suggest_beta: 2                  # F-beta for suggested thresholds; >1 favours recall
   sweeps:
     wash_trading.max_seconds_between_legs: [5, 15, 30, 60, 120, 300]

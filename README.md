@@ -69,6 +69,8 @@ Detection output (same DB, schema in `sql/schema.sql`):
 | Table | Key columns |
 |---|---|
 | `trade_alerts` | alert_id, rule, account_id, symbol, ts_start, ts_end, score, evidence_ids, status |
+| `features` | account_id, symbol, day + the features in §5.4 |
+| `feature_labels` | account_id, symbol, day, split, is_abuse, abuse_type |
 
 Timestamps are naive New York exchange time. In `trades`, one order id is empty when the counterparty is outside the desk.
 
@@ -117,6 +119,26 @@ Every alert is compared with `ground_truth`:
 
 ### 5.3 Analyst feedback loop
 `src/feedback.py` takes the reviewed alerts (closed = false alarm, escalated = real), and for each rule suggests the highest minimum `score` that still keeps at least 90 % of the escalated alerts (`feedback.keep_escalated`). It prints the precision before and after and writes `data/output/feedback.csv`; it never edits `config.yaml`. The reviews are the simulated ones from the Power BI export (they read the planted answers), so this demonstrates the mechanism rather than a real analyst's judgement. Example from the current run: ramping precision 0.86 → 0.92 for the loss of one escalated alert; wash trading and spoofing gain nothing.
+
+### 5.4 Features for an ML baseline
+`src/features.py` (run by `make data`) builds table `features` from `sql/features.sql`: one row per account, symbol and day on which the account placed an order. The features use only orders, trades, accounts and events. The planted answers go into a separate table, `feature_labels`, with the same keys plus `split` (tune / test), `is_abuse` and `abuse_type`. These labels are for training and scoring a model only. A test checks that the features stay identical when `ground_truth` is emptied. Settings are under `features:` in `config.yaml`.
+
+| Feature | Meaning |
+|---|---|
+| `n_orders` | orders placed |
+| `n_trades` | orders that were filled |
+| `cancel_ratio` | share of orders cancelled |
+| `fast_cancels` | orders cancelled within 10 s of being placed |
+| `max_order_qty` | largest order, in shares |
+| `traded_qty` | shares bought plus shares sold |
+| `desk_volume_share_pct` | the account's share of all desk trading in the symbol that day, % |
+| `net_qty` | shares bought minus shares sold |
+| `price_move_with_side_pct` | price change from the account's first to last trade, % (positive when it moved in the direction the account traded) |
+| `close_window_share_pct` | share of the account's traded shares done from 15:50 to the close, % |
+| `same_owner_opposite_trades` | fills matched by an opposite-side fill of another account of the same owner within 60 s |
+| `trade_size_vs_usual` | average trade size that day ÷ the account's average trade size over the week |
+| `hours_to_next_event` | hours from the account's last order to the next announcement in the symbol (48 if none within 48 h) |
+| `net_qty_toward_event` | `net_qty` signed by that announcement's price move (positive = positioned to profit; 0 if none within 48 h) |
 
 > Recall is prioritized: in surveillance, a missed case costs far more than a false alarm. Precision is still tracked, because too many false alarms overwhelm analysts.
 
@@ -172,6 +194,8 @@ market-abuse-detection/
 │   └── output/                 # CSV/Parquet tables for Power BI (not committed)
 ├── sql/
 │   ├── schema.sql
+│   ├── features.sql            # account x symbol x day features (ML baseline)
+│   ├── labels.sql              # their labels, from ground_truth
 │   ├── rules/
 │   │   ├── wash_trading.sql
 │   │   ├── spoofing.sql
@@ -182,6 +206,7 @@ market-abuse-detection/
 │   ├── common.py               # config, DuckDB connection (applies schema), logging
 │   ├── fetch_market_data.py
 │   ├── generate_desk.py        # accounts, orders, trades + planted cases
+│   ├── features.py             # builds features + feature_labels
 │   ├── run_rules.py
 │   ├── feedback.py             # suggested minimum scores from reviewed alerts
 │   ├── evaluate.py             # precision/recall per rule, threshold curves
@@ -206,7 +231,7 @@ python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\act
 pip install -r requirements.txt
 cp .env.example .env            # optional: Alpaca keys
 
-make data        # fetch prices + generate the desk
+make data        # fetch prices + generate the desk + ML features
 make detect      # SQL rules
 make evaluate    # metrics + exports for Power BI
 make test        # pytest

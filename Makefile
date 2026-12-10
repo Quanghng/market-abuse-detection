@@ -5,6 +5,7 @@ PY ?= python
 data:
 	$(PY) -m src.fetch_market_data
 	$(PY) -m src.generate_desk
+	$(PY) -m src.features
 
 detect:
 	$(PY) -m src.run_rules

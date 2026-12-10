@@ -80,3 +80,37 @@ FROM trades t JOIN orders o ON o.order_id = t.buy_order_id
 UNION ALL
 SELECT t.trade_id, t.ts, t.symbol, t.qty, t.price, o.order_id, o.account_id, o.side
 FROM trades t JOIN orders o ON o.order_id = t.sell_order_id;
+
+-- ---------- ML baseline (src/features.py) ----------
+-- One row per account x symbol x day; built from sql/features.sql, which never reads ground_truth.
+CREATE TABLE IF NOT EXISTS features (
+    account_id                 VARCHAR NOT NULL,
+    symbol                     VARCHAR NOT NULL,
+    day                        DATE    NOT NULL,
+    n_orders                   BIGINT,
+    n_trades                   BIGINT,
+    cancel_ratio               DOUBLE,
+    fast_cancels               BIGINT,
+    max_order_qty              INTEGER,
+    traded_qty                 BIGINT,
+    desk_volume_share_pct      DOUBLE,
+    net_qty                    BIGINT,
+    price_move_with_side_pct   DOUBLE,
+    close_window_share_pct     DOUBLE,
+    same_owner_opposite_trades BIGINT,
+    trade_size_vs_usual        DOUBLE,
+    hours_to_next_event        DOUBLE,
+    net_qty_toward_event       DOUBLE,
+    PRIMARY KEY (account_id, symbol, day)
+);
+
+-- Labels for the same keys, from ground_truth: for training and evaluation only, never a feature.
+CREATE TABLE IF NOT EXISTS feature_labels (
+    account_id VARCHAR NOT NULL,
+    symbol     VARCHAR NOT NULL,
+    day        DATE    NOT NULL,
+    split      VARCHAR NOT NULL CHECK (split IN ('tune', 'test')),
+    is_abuse   BOOLEAN NOT NULL,
+    abuse_type VARCHAR,            -- comma-separated when one row holds several planted types
+    PRIMARY KEY (account_id, symbol, day)
+);
