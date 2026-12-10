@@ -7,7 +7,7 @@
 1. **Build phase by phase** (phases listed below). At the end of each phase: run the code, show the user the output (row counts, sample rows, metrics), then **stop for review** before starting the next phase.
 2. **Keep README in sync.** If an implementation choice differs from the README, update the README in the same phase and tell the user what changed.
 3. **Commit after each phase** with a clear message ending in the Co-Authored-By line. Never commit `.env`, API keys or large data files.
-4. **Push only when the user says so.** Remote: `origin` = https://github.com/Quanghng/market-abuse-detection-llm (public; the name still says "llm", renaming is the user's call).
+4. **Push only when the user says so.** Remote: `origin` = https://github.com/Quanghng/market-abuse-detection (public; renamed from `market-abuse-detection-llm` 2026-12-10).
 5. Quality bar: Python 3.11-compatible code, type hints, short functions, docstrings on public functions, `logging` (not print) in the pipeline, deterministic (same seed → same data and alerts), no magic numbers (everything in `config.yaml`). Keep it simple enough to finish in about a day; if something in the README would take much longer, propose a smaller version instead of silently cutting it.
 6. Never invent or round up results. The README results table gets only numbers actually produced by a run.
 
@@ -58,7 +58,7 @@
 | 8 Final check: clean clone reproduces 212 alerts, 16 tests pass, README §6 numbers match `metrics.csv` | done | `f3d49ec` |
 | 9 Extra rule "marking the close" (README §12 item; user chose it 2026-12-10): `sql/rules/marking_close.sql`, planter `GT-CLOSE-`, hard negative `closing_twap`. Changes the desk and all numbers | done | `565f8bf` |
 | 10 Analyst feedback loop (`src/feedback.py`, README §5.3, second §12 item), added to `make evaluate` | done | `7dce3c4` |
-| 11 Ramping alerts at the close left to marking_close (user chose it 2026-12-10) | done | this commit |
+| 11 Ramping alerts at the close left to marking_close (user chose it 2026-12-10) | done | `25c1557` |
 
 Current desk (seed 42, after phase 9): 88 accounts, 50,000 orders, 20,384 trades, 10 events, 1,432 ground-truth rows (1.54 % of orders planted), 217 alerts, 19 tests. Cases: wash 30, spoofing 30, ramping 15, marking_close 20, insider 20. The hard-negative counts below were measured before phase 9 and are approximate now. Marking-close threshold (share 20 %) chosen on tune days; planted close cases also trip the ramping rule; since phase 11 a ramping alert sharing evidence with a marking-close alert is dropped (`rule_alerts` in `run_rules.py`, ramping test precision 0.60 → 0.75). Phase 11 also found README §6 wash/insider rows stale (46/73 alerts) vs a clean rebuild (43/65); corrected. Hard negatives, counted on this desk:
 - spoofing: 300 innocent large (≥ 5,000) orders cancelled within 10 s vs 39 planted;
@@ -67,13 +67,13 @@ Current desk (seed 42, after phase 9): 88 accounts, 50,000 orders, 20,384 trades
 
 Insider thresholds (48 h, 3,000 shares, 2×) were chosen on the tune days only: 4 of 8 tune cases found by 31 alerts. The user accepted them (moved on to Phase 6).
 
-Phase 6 results are in README §6. Open: `evaluate.py` suggests wash `max_seconds_between_legs` 5 instead of 60 (tune split); config unchanged, user's call.
+Phase 6 results are in README §6. `evaluate.py` suggests wash `max_seconds_between_legs` 5 instead of 60 (tune split); the user chose to keep 60 (2026-12-10).
 
 To rebuild the DB from scratch: `python -m src.fetch_market_data && python -m src.generate_desk` (bars come from the local snapshot). Delete `data/surveillance.duckdb` first if it still holds the old comms tables.
 
 ## Next session: start here
 
-All phases done. Remaining is the user's call: rename repo, wash `max_seconds_between_legs` 5 vs 60, build the .pbix from `dashboards/POWER_BI_GUIDE.md`. Rebuild with `python -m src.run_rules`, `python -m src.evaluate`, `python -m src.export_powerbi`. Pushed up to `7dce3c4`; push again only when the user says so.
+All phases done. Remaining is the user's call: build the .pbix from `dashboards/POWER_BI_GUIDE.md`. Rebuild with `python -m src.run_rules`, `python -m src.evaluate`, `python -m src.export_powerbi`. Pushed up to `25c1557` (plus the rename commit); push again only when the user says so.
 
 ## Remaining phases (user's requirements + agreed approach)
 

@@ -164,7 +164,7 @@ How to read this:
 ## 8. Project structure
 
 ```
-market-abuse-detection-llm/
+market-abuse-detection/
 ├── config.yaml                 # thresholds, symbols, dates, volumes, seed
 ├── data/
 │   ├── surveillance.duckdb     # built by the pipeline (not committed)
@@ -200,8 +200,8 @@ market-abuse-detection-llm/
 ## 9. Getting started
 
 ```bash
-git clone https://github.com/Quanghng/market-abuse-detection-llm.git
-cd market-abuse-detection-llm
+git clone https://github.com/Quanghng/market-abuse-detection.git
+cd market-abuse-detection
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 cp .env.example .env            # optional: Alpaca keys
