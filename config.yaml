@@ -135,6 +135,7 @@ rules:
     lookback_hours: 48             # calendar hours before the event
     min_position_qty: 3000         # net shares on the profitable side
     min_size_multiple: 2           # times the account's usual daily net position per symbol
+    min_trade_size_multiple: 1.25  # mean size of the profitable-side trades vs the account's mean trade
 
 evaluation:
   tune_days: 2                     # thresholds tuned on the first N days, metrics on the rest
@@ -145,6 +146,7 @@ evaluation:
     ramping.min_volume_share_pct: [10, 20, 30, 40, 50, 60]
     ramping.min_trades: [1, 2, 3, 4, 5, 8]
     insider_dealing.min_size_multiple: [1, 1.5, 2, 2.5, 3, 4]
+    insider_dealing.min_trade_size_multiple: [1, 1.25, 1.5, 2, 2.5, 3]
     marking_close.min_volume_share_pct: [10, 20, 30, 40, 50, 60]
 
 feedback:

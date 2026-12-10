@@ -43,7 +43,7 @@ flowchart LR
 | **Spoofing** | Placing orders you never intend to execute, to move the price | Large order cancelled within *T* seconds, and the same account gets an execution on the opposite side within *W* seconds of placing it |
 | **Ramping** | Pushing a price up (or down) through aggressive trading | With at least 3 trades on one side, an account makes up at least *X*% of the desk's volume in a window while the desk's trade price moves at least *Y*% in its direction |
 | **Marking the close** | Trading right before the closing bell to push the closing price, which is used to value positions | In the last 10 minutes of the session (from 15:50), with at least 3 trades on one side, an account makes up at least *X*% of the desk's volume in the symbol while the desk's trade price moves at least *Y*% in its direction |
-| **Insider dealing** | Trading on important news before it is public | In the 48 hours before a price-moving announcement, an account's net position on the side that profits is at least 3,000 shares and at least 2× its usual daily net position |
+| **Insider dealing** | Trading on important news before it is public | In the 48 hours before a price-moving announcement, an account's net position on the side that profits is at least 3,000 shares and at least 2× its usual daily net position, and the trades that built it are on average at least 1.25× the account's usual trade size (a deliberate bet, not a position drifting up through routine trading) |
 
 ---
 
@@ -105,7 +105,7 @@ The rules read a `legs` view (one row per desk side of a trade). `evidence_ids` 
 | Marking the close | account, symbol, side and day | volume share in the closing window, % |
 | Insider dealing | account and event | position / usual daily net position |
 
-"Usual daily net position" is the average, over every symbol and day the account traded, of the absolute difference between shares bought and sold. It uses the whole week and never the planted answers. The look-back counts calendar hours, so on a Monday it would not reach back to Friday (the simulated week has one Monday, its first day).
+"Usual daily net position" is the average, over every symbol and day the account traded, of the absolute difference between shares bought and sold. "Usual trade size" is the account's average trade quantity over the whole week. Both use the whole week and never the planted answers. The look-back counts calendar hours, so on a Monday it would not reach back to Friday (the simulated week has one Monday, its first day).
 
 ### 5.2 Evaluation
 Every alert is compared with `ground_truth`:
@@ -132,7 +132,7 @@ Test split (2026-12-02 to 2026-12-04), seed 42, thresholds as in `config.yaml`:
 | Spoofing (SQL) | 0.92 | 0.61 | 0.73 | 12 | 11 of 18 |
 | Ramping (SQL) | 0.75 | 1.00 | 0.86 | 12 | 9 of 9 |
 | Marking the close (SQL) | 0.78 | 0.58 | 0.67 | 9 | 7 of 12 |
-| Insider dealing (SQL) | 0.06 | 0.40 | 0.11 | 65 | 4 of 10 |
+| Insider dealing (SQL) | 0.11 | 0.40 | 0.17 | 37 | 4 of 10 |
 
 How to read this:
 
@@ -140,7 +140,7 @@ How to read this:
 - **Spoofing** alerts are nearly always right, but the rule misses cases that fall outside its limits.
 - **Ramping** finds every case. A bunch of trades that pushes the price at the close also looks like ramping; those alerts are left to the marking-the-close rule (§5.1), which lifted ramping precision from 0.60 to 0.75 without losing a case.
 - **Marking the close** is accurate when it fires; it misses planted cases whose price push or volume share falls under the thresholds. Its volume-share threshold was lowered from 30 % to 20 % on the tune days (the best F2 there), not on the test days.
-- **Insider dealing** is weak: from trades alone, a lucky large position looks like an informed one.
+- **Insider dealing** is still the weakest rule: from trades alone, a lucky large position looks like an informed one. Requiring the position to be built with bigger-than-usual trades (chosen on the tune days, where it beat "one-sided trading", "close to the event" and "rarely traded the symbol before" on F2) cut test alerts from 65 to 37 (precision 0.06 → 0.11) without losing a case.
 
 ![Precision and recall by threshold on the tuning days](docs/threshold_curves.png)
 

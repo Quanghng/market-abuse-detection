@@ -94,6 +94,23 @@ def test_insider_needs_an_unusually_large_position_on_the_winning_side(con):
     assert list(out["evidence_ids"][0]) == ["O100", "T100"]
 
 
+def test_insider_needs_trades_bigger_than_the_accounts_usual_trade(con):
+    con.execute("INSERT INTO events VALUES ('AAA', '2026-12-02 12:00:00', 'earnings', 2.0)")
+    n = 0
+    for day in range(20, 26):  # routine history: trades of ~1,000 shares, net 100 a day
+        for acct in ("B1", "B2"):
+            for side, qty in (("buy", 1000), ("sell", 900)):
+                fill(con, n, "10:00:00", acct, side, qty)
+                con.execute("UPDATE trades SET ts = ? WHERE trade_id = ?", [f"2026-11-{day} 10:00:00", f"T{n}"])
+                n += 1
+    fill(con, 100, "14:00:00", "B1", "buy", 3000)  # the bet: two big trades
+    fill(con, 101, "15:00:00", "B1", "buy", 3000)
+    for k in range(6):  # same 6,000-share position, but in routine-size trades
+        fill(con, 200 + k, f"1{k}:00:00", "B2", "buy", 1000)
+    out = alerts(con, "insider_dealing")
+    assert list(out["account_id"]) == ["B1"]
+
+
 def test_alert_ids_and_empty_run(con):
     assert build_alerts(con, load_config()).empty
     fill(con, 1, "10:00:00", "A1", "buy")

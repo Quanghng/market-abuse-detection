@@ -90,6 +90,6 @@ Notes:
 
 ## 5. Check before you present
 
-- `Alerts Raised` over all data = number of rows in `alerts.csv` (217 on seed 42, default config).
+- `Alerts Raised` over all data = number of rows in `alerts.csv` (182 on seed 42, default config).
 - `Alerts Open + Escalated + Closed = Alerts Raised`.
 - State on the report that statuses are simulated and that all figures come from a synthetic desk.
