@@ -7,7 +7,7 @@ Phases 1–11 are done (see `CLAUDE.md`, Status). This plan covers what is left:
 - [x] Phase 12: Insider rule, better precision
 - [x] Phase 13: Wash rule, better precision
 - [x] Phase 14: ML baseline, features and labels
-- [ ] Phase 15: ML baseline, model and comparison
+- [x] Phase 15: ML baseline, model and comparison
 - [ ] Phase 16: Trade reconciliation (Excel)
 - [ ] Phase 17: Final check
 

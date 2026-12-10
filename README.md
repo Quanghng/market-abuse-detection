@@ -30,6 +30,7 @@ flowchart LR
     C --> E[Trade rules<br/>SQL]
     E --> G[Trade alerts]
     G --> K[Evaluation<br/>precision / recall<br/>vs planted cases]
+    C --> M[Random Forest baseline<br/>account x symbol x day] --> K
     G & K --> L[Power BI dashboard]
 ```
 
@@ -140,6 +141,9 @@ Every alert is compared with `ground_truth`:
 | `hours_to_next_event` | hours from the account's last order to the next announcement in the symbol (48 if none within 48 h) |
 | `net_qty_toward_event` | `net_qty` signed by that announcement's price move (positive = positioned to profit; 0 if none within 48 h) |
 
+### 5.5 ML baseline (Random Forest)
+`src/train_model.py` (run by `make evaluate`) trains a scikit-learn Random Forest on the tune-day rows of `features` (labels from `feature_labels`) and scores the test-day rows. A row is flagged when the predicted probability is at least 0.5; that cut-off is fixed, not tuned. To compare like with like, the rules are scored at the same grain: a row counts as flagged by the rules when an alert's evidence holds one of that account's orders in that symbol that day (so a wash alert covers both accounts of the owner). Feature importance is sklearn's permutation importance on the test days, chosen instead of SHAP to avoid a heavy extra dependency. The model is seeded from `seed`, so two runs give the same numbers. Settings are under `model:` in `config.yaml`; results go to `data/output/model_metrics.csv`, `data/output/feature_importance.csv` and `docs/feature_importance.png`.
+
 > Recall is prioritized: in surveillance, a missed case costs far more than a false alarm. Precision is still tracked, because too many false alarms overwhelm analysts.
 
 ---
@@ -165,6 +169,29 @@ How to read this:
 - **Insider dealing** is still the weakest rule: from trades alone, a lucky large position looks like an informed one. Requiring the position to be built with bigger-than-usual trades (chosen on the tune days, where it beat "one-sided trading", "close to the event" and "rarely traded the symbol before" on F2) cut test alerts from 65 to 37 (precision 0.06 → 0.11) without losing a case.
 
 ![Precision and recall by threshold on the tuning days](docs/threshold_curves.png)
+
+### Rules vs a Random Forest (§5.5)
+
+Test split, one row per account × symbol × day (2,112 rows, 84 with planted abuse). The model was trained on the 1,408 tune-day rows (67 positive).
+
+| Detector | Rows flagged | Correct | Precision | Recall | F1 |
+|---|---|---|---|---|---|
+| SQL rules (any rule) | 119 | 67 | 0.56 | 0.80 | 0.66 |
+| Random Forest | 98 | 60 | 0.61 | 0.71 | 0.66 |
+
+Recall by abuse type (a row with two planted types counts for both):
+
+| Abuse type | Positive rows | SQL rules | Random Forest |
+|---|---|---|---|
+| Wash trading | 36 | 0.89 | 0.75 |
+| Spoofing | 18 | 0.78 | 0.56 |
+| Ramping | 9 | 1.00 | 1.00 |
+| Marking the close | 12 | 0.67 | 0.92 |
+| Insider dealing | 13 | 0.62 | 0.54 |
+
+In plain words: a model that only saw two days of labelled examples does about as well overall as the hand-written rules (same F1, 0.66). It raises fewer flags and finds fewer cases: it does better on marking the close and worse on wash trading and spoofing. These are small samples (9 to 36 positive rows per type, all planted by our own simulator), so a difference of one or two rows moves a number a lot, and the comparison says little about real data. The model also cannot say *why* it flagged a row, which the rules can. The two features it leans on most are same-owner opposite trades and the largest order size (below); shuffling most other features hardly changes its results.
+
+![Permutation importance of the Random Forest features on the test days](docs/feature_importance.png)
 
 ---
 
@@ -210,11 +237,12 @@ market-abuse-detection/
 │   ├── run_rules.py
 │   ├── feedback.py             # suggested minimum scores from reviewed alerts
 │   ├── evaluate.py             # precision/recall per rule, threshold curves
+│   ├── train_model.py          # Random Forest baseline vs the rules
 │   └── export_powerbi.py       # CSV/Parquet exports for Power BI
 ├── tests/                      # pytest: schema, rules on hand-built fixtures, ...
 ├── dashboards/
 │   └── POWER_BI_GUIDE.md       # data model, DAX, pages (the .pbix is built by hand)
-├── docs/                       # threshold_curves.png
+├── docs/                       # threshold_curves.png, feature_importance.png
 ├── Makefile
 ├── requirements.txt
 └── .env.example                # optional ALPACA keys (never commit .env)
@@ -233,7 +261,7 @@ cp .env.example .env            # optional: Alpaca keys
 
 make data        # fetch prices + generate the desk + ML features
 make detect      # SQL rules
-make evaluate    # metrics + exports for Power BI
+make evaluate    # metrics + exports for Power BI + ML baseline
 make test        # pytest
 make all         # data + detect + evaluate
 ```
@@ -265,7 +293,7 @@ Everything runs locally; no paid API is needed.
 ## 12. Next steps
 
 - Add communications surveillance (e.g. a classifier on trader chats) and link flagged messages to trade alerts
-- Add an ML model (e.g. Random Forest + SHAP) on trade features to compare with the rules
+- Grow the ML baseline (§5.5): more labelled days, a tuned probability cut-off, SHAP explanations per flagged row
 - Add a VBA/Excel reconciliation module between front-office and back-office trade files
 
 ---

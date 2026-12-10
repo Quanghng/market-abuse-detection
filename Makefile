@@ -14,6 +14,7 @@ evaluate:
 	$(PY) -m src.evaluate
 	$(PY) -m src.export_powerbi
 	$(PY) -m src.feedback
+	$(PY) -m src.train_model
 
 test:
 	$(PY) -m pytest -q

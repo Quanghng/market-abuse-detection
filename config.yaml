@@ -146,8 +146,15 @@ features:                          # account x symbol x day table for the ML bas
   close_window_start: "15:50"      # trades from this time of day count as closing-window trades
   event_lookahead_hours: 48        # events further ahead are ignored; hours_to_next_event is capped here
 
+model:                             # Random Forest baseline (src/train_model.py): fit on tune days, scored on test days
+  n_estimators: 300
+  min_samples_leaf: 2
+  class_weight: balanced           # ~5 % of rows are positive
+  threshold: 0.5                   # predicted probability at or above this flags the row (fixed, not tuned)
+  permutation_repeats: 10
+
 evaluation:
-  tune_days: 2                    # thresholds tuned on the first N days, metrics on the rest
+  tune_days: 2                   # thresholds tuned on the first N days, metrics on the rest
   suggest_beta: 2                  # F-beta for suggested thresholds; >1 favours recall
   sweeps:
     wash_trading.max_seconds_between_legs: [5, 15, 30, 60, 120, 300]
