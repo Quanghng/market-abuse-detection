@@ -141,7 +141,9 @@ How to read this:
 
 ## 7. Power BI dashboard
 
-`dashboards/trade_surveillance.pbix`, connected to the CSV/Parquet exports in `data/output/`.
+`python -m src.export_powerbi` writes tidy CSV and Parquet tables to `data/output/` (alerts, alert evidence, events, prices, accounts, date/symbol/rule dimensions, daily and weekly KPIs, metrics, threshold sweeps). The `.pbix` is not in the repo: [`dashboards/POWER_BI_GUIDE.md`](dashboards/POWER_BI_GUIDE.md) gives the data model, the DAX measures and the page layout to build it in Power BI Desktop.
+
+**Alert status is simulated.** The rules only write `open`. In the export, alerts before the newest trading day are labelled `escalated` (hits a planted case) or `closed` (does not) by a script that reads the planted answers; the newest day stays `open`. Every alert row says so in `review_source`. Set `export.simulated_review: false` to keep everything `open`.
 
 | Page | Content |
 |---|---|
@@ -149,8 +151,6 @@ How to read this:
 | **Alert review** | Select an alert → its orders and trades on the price timeline, with events |
 | **Rule performance** | Precision / recall per detector vs alert volume |
 | **Reporting** | Daily and weekly KPI tables (alerts raised, escalated, closed) |
-
-*Screenshots in `docs/screenshots/`.*
 
 ---
 
@@ -162,7 +162,7 @@ market-abuse-detection-llm/
 ├── data/
 │   ├── surveillance.duckdb     # built by the pipeline (not committed)
 │   ├── raw/                    # market bars
-│   └── output/                 # alerts, cases, metrics (for Power BI)
+│   └── output/                 # CSV/Parquet tables for Power BI (not committed)
 ├── sql/
 │   ├── schema.sql
 │   ├── rules/
@@ -179,8 +179,8 @@ market-abuse-detection-llm/
 │   └── export_powerbi.py       # CSV/Parquet exports for Power BI
 ├── tests/                      # pytest: schema, rules on hand-built fixtures, ...
 ├── dashboards/
-│   └── trade_surveillance.pbix
-├── docs/                       # threshold_curves.png, screenshots/
+│   └── POWER_BI_GUIDE.md       # data model, DAX, pages (the .pbix is built by hand)
+├── docs/                       # threshold_curves.png
 ├── Makefile
 ├── requirements.txt
 └── .env.example                # optional ALPACA keys (never commit .env)
@@ -206,7 +206,7 @@ make all         # data + detect + evaluate
 
 Requires Python 3.11+ (developed on 3.12) and GNU make (Windows: `choco install make`). Without make, run the commands listed under each target in the `Makefile`, e.g. `python -m src.run_rules`.
 
-Open `dashboards/trade_surveillance.pbix` in Power BI Desktop and refresh.
+Then follow `dashboards/POWER_BI_GUIDE.md` to build the report on `data/output/`.
 
 ---
 

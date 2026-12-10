@@ -133,3 +133,4 @@ evaluation:
 export:
   formats: [csv, parquet]
   simulated_review: true           # analyst dispositions from ground truth, export only
+  review_open_days: 1              # newest trading days not reviewed yet: their alerts stay open

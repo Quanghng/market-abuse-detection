@@ -53,8 +53,9 @@
 | 3 Synthetic desk (`src/generate_desk.py`) | done | `a348a33` |
 | 4 (was: synthetic chats, `db9e7ed`) replaced by the scope change: comms/LLM/collusion removed, pre-event hard negatives added | done | `5bc0cf1` |
 | 5 Trade surveillance rules (`sql/rules/`, `src/run_rules.py`, `legs` view) | done | `64fe6bf` |
-| 6 Evaluation (`src/evaluate.py`), plus ramping `min_trades: 3` (user approved) | done, awaiting user review | this commit |
-| 7–8 | 7 is next | |
+| 6 Evaluation (`src/evaluate.py`), plus ramping `min_trades: 3` (user approved) | done | `d3a1e01` |
+| 7 Power BI exports (`src/export_powerbi.py`, `dashboards/POWER_BI_GUIDE.md`) | done, awaiting user review; simulated review (decision 8) built but NOT confirmed by the user | this commit |
+| 8 | next | |
 
 Current desk (seed 42): 88 accounts, 50,000 orders, 20,245 trades, 10 events, 1,154 ground-truth rows (1.26 % of orders planted). Cases: wash 30, spoofing 30, ramping 15, insider 20. Hard negatives, counted on this desk:
 - spoofing: 300 innocent large (≥ 5,000) orders cancelled within 10 s vs 39 planted;
@@ -70,7 +71,7 @@ To rebuild the DB from scratch: `python -m src.fetch_market_data && python -m sr
 
 ## Next session: start here
 
-Phase 7, once the user has reviewed Phase 6; ask about decision 8 first. Rebuild with `python -m src.run_rules` then `python -m src.evaluate`. Pushed up to `1b3a291`; push again only when the user says so.
+Phase 8, once the user has reviewed Phase 7. Ask the user to confirm decision 8 (simulated analyst review in the export; `export.simulated_review: false` keeps all alerts open). Rebuild with `python -m src.run_rules` then `python -m src.evaluate`. Pushed up to `1b3a291`; push again only when the user says so.
 
 ## Remaining phases (user's requirements + agreed approach)
 
