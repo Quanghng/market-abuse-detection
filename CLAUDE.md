@@ -61,7 +61,7 @@ Current desk (seed 42): 88 accounts, 50,000 orders, 20,245 trades, 10 events, 1,
 - spoofing: 300 innocent large (≥ 5,000) orders cancelled within 10 s vs 39 planted;
 - wash: 139 innocent different-account same-owner buy/sell pairs within 60 s vs 93 planted;
 - insider: 1,119 innocent trades of ≥ 500 shares on the profitable side within 10 calendar hours before an event vs 22 planted (of 50 planted insider trades; the rest are further ahead). A per-trade size rule will drown; the insider rule needs per-account aggregation and/or comparison with the account's usual activity.
-15 tests pass.
+16 tests pass.
 
 Insider thresholds (48 h, 3,000 shares, 2×) were chosen on the tune days only: 4 of 8 tune cases found by 31 alerts. The user accepted them (moved on to Phase 6).
 
@@ -71,7 +71,7 @@ To rebuild the DB from scratch: `python -m src.fetch_market_data && python -m sr
 
 ## Next session: start here
 
-All phases done. Remaining is the user's call: push, rename repo, wash `max_seconds_between_legs` 5 vs 60, build the .pbix from `dashboards/POWER_BI_GUIDE.md`. Rebuild with `python -m src.run_rules` then `python -m src.evaluate`. Pushed up to `1b3a291`; push again only when the user says so.
+All phases done. Remaining is the user's call: rename repo, wash `max_seconds_between_legs` 5 vs 60, build the .pbix from `dashboards/POWER_BI_GUIDE.md`. Rebuild with `python -m src.run_rules`, `python -m src.evaluate`, `python -m src.export_powerbi`. Pushed up to `087ea32`; push again only when the user says so.
 
 ## Remaining phases (user's requirements + agreed approach)
 
