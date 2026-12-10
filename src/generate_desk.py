@@ -206,6 +206,15 @@ class Desk:
         plan = [(int(self.rng.integers(w)), acct, self.ri(p["qty"])) for _ in range(self.ri(p["orders"]))]
         self.mark(self.walk(g, sym, side, plan, self.rf(p["move_pct"]) / 100), "ramping", case)
 
+    def plant_close(self, day: int, case: str) -> None:
+        """Same-side trades bunched just before the closing bell, walking the price in their direction."""
+        p = self.cfg["planted"]["marking_close"]
+        acct, sym, side = self.pick(self.eligible), self.pick(self.m.symbols), self.side()
+        w = self.ri(p["window_minutes"]) * 60
+        g = (day + 1) * self.m.spd - w
+        plan = [(int(self.rng.integers(w)), acct, self.ri(p["qty"])) for _ in range(self.ri(p["orders"]))]
+        self.mark(self.walk(g, sym, side, plan, self.rf(p["move_pct"]) / 100), "marking_close", case)
+
     def plant_insider(self, event: pd.Series, case: str) -> None:
         p = self.cfg["planted"]["insider"]
         acct = self.pick(self.eligible)
@@ -238,11 +247,11 @@ class Desk:
         sym, g = self.pick(self.m.symbols), self.start(self.any_day(), 1)
         self.filled(g, self.pick(self.institutional), sym, self.side(), self.ri(p["qty"]), self.limit(sym, g))
 
-    def twap(self) -> None:
-        p = self.cfg["hard_negatives"]["twap_programs"]
+    def twap(self, key: str = "twap_programs", at_close: bool = False) -> None:
+        p = self.cfg["hard_negatives"][key]
         acct, sym, side = self.pick(self.institutional), self.pick(self.m.symbols), self.side()
         w = self.ri(p["window_minutes"]) * 60
-        g = self.start(self.any_day(), w)
+        g = (self.any_day() + 1) * self.m.spd - w if at_close else self.start(self.any_day(), w)
         for off in sorted(self.rng.integers(0, w, self.ri(p["child_orders"]))):
             gi = g + int(off)
             self.filled(gi, acct, sym, side, self.ri(p["child_qty"]), self.m.price(sym, gi))
@@ -338,7 +347,7 @@ def build_desk(cfg: dict[str, Any], bars: pd.DataFrame) -> dict[str, pd.DataFram
     desk = Desk(cfg, m, accounts, rng)
 
     planters = [("wash_trading", "WASH", desk.plant_wash), ("spoofing", "SPOOF", desk.plant_spoof),
-                ("ramping", "RAMP", desk.plant_ramp)]
+                ("ramping", "RAMP", desk.plant_ramp), ("marking_close", "CLOSE", desk.plant_close)]
     for key, tag, fn in planters:
         for i in range(cfg["planted"][key]["cases"]):
             fn(i % m.n_days, f"GT-{tag}-{i + 1:03d}")
@@ -347,7 +356,8 @@ def build_desk(cfg: dict[str, Any], bars: pd.DataFrame) -> dict[str, pd.DataFram
 
     hn = cfg["hard_negatives"]
     for fn, n in [(desk.fast_cancel, hn["fast_cancels"]["count"]), (desk.large_institutional, hn["large_institutional"]["count"]),
-                  (desk.twap, hn["twap_programs"]["count"]), (desk.related, hn["related_accounts"]["count"]),
+                  (desk.twap, hn["twap_programs"]["count"]),
+                  (lambda: desk.twap("closing_twap", at_close=True), hn["closing_twap"]["count"]), (desk.related, hn["related_accounts"]["count"]),
                   (lambda: desk.pre_event(events), hn["pre_event_trades"]["count"])]:
         for _ in range(n):
             fn()

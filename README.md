@@ -6,7 +6,7 @@
 
 ## 1. Why this project
 
-Market abuse (insider dealing, spoofing, wash trading, ramping) damages market integrity and exposes banks to regulatory sanctions. Surveillance teams watch what traders do with their orders and trades, and look for patterns that suggest abuse.
+Market abuse (insider dealing, spoofing, wash trading, ramping, marking the close) damages market integrity and exposes banks to regulatory sanctions. Surveillance teams watch what traders do with their orders and trades, and look for patterns that suggest abuse.
 
 This project rebuilds that workflow end to end, on a simulated trading desk:
 
@@ -42,6 +42,7 @@ flowchart LR
 | **Wash trading** | Trading with yourself to fake activity or volume | Two different accounts of one beneficial owner buy and sell the same stock within *N* seconds at a near-identical price |
 | **Spoofing** | Placing orders you never intend to execute, to move the price | Large order cancelled within *T* seconds, and the same account gets an execution on the opposite side within *W* seconds of placing it |
 | **Ramping** | Pushing a price up (or down) through aggressive trading | With at least 3 trades on one side, an account makes up at least *X*% of the desk's volume in a window while the desk's trade price moves at least *Y*% in its direction |
+| **Marking the close** | Trading right before the closing bell to push the closing price, which is used to value positions | In the last 10 minutes of the session (from 15:50), with at least 3 trades on one side, an account makes up at least *X*% of the desk's volume in the symbol while the desk's trade price moves at least *Y*% in its direction |
 | **Insider dealing** | Trading on important news before it is public | In the 48 hours before a price-moving announcement, an account's net position on the side that profits is at least 3,000 shares and at least 2× its usual daily net position |
 
 ---
@@ -81,7 +82,7 @@ Timestamps are naive New York exchange time. In `trades`, one order id is empty 
 - **Accounts:** traders manage beneficial owners; about 40 % of owners hold 2–3 accounts (the precondition for wash trading). A few busy accounts trade heavily but are never used for abuse.
 - **Events:** the most abnormal real 30-minute moves (relative to each symbol's own volatility, 2 per day) are labelled as fictional announcements (earnings, guidance, ...). Insider trades are placed before them, in the direction of the move.
 - **Planted abuse** has its own shape parameters in `config.yaml` (`planted:`), independent of the rule thresholds (`rules:`), and deliberately straddling them: some planted cases fall outside the thresholds, as real abuse would.
-- **Hard negatives:** large orders cancelled within seconds with no opposite-side fill (some re-entered on the same side), large institutional orders, TWAP programs with high volume share, same-owner accounts trading the same side within seconds or opposite sides far apart, large trades shortly before events (half of them on the profitable side by luck), and accounts buying and selling the same stock within a minute (day trading; the wash rule only pairs *different* accounts of one owner).
+- **Hard negatives:** large orders cancelled within seconds with no opposite-side fill (some re-entered on the same side), large institutional orders, TWAP programs with high volume share (also ones finishing at the closing bell), same-owner accounts trading the same side within seconds or opposite sides far apart, large trades shortly before events (half of them on the profitable side by luck), and accounts buying and selling the same stock within a minute (day trading; the wash rule only pairs *different* accounts of one owner).
 - Cases are spread round-robin across all days so both the tuning and the test split contain every abuse type. Same seed → identical tables.
 
 
@@ -90,7 +91,7 @@ Timestamps are naive New York exchange time. In `trades`, one order id is empty 
 ## 5. How it works
 
 ### 5.1 Trade surveillance (SQL)
-One SQL file per rule in `sql/rules/` (wash trading, spoofing, ramping, insider dealing). Thresholds live in `config.yaml` and are passed to DuckDB as query parameters, so they can be tuned without touching the logic. Each rule writes to a common `trade_alerts` table:
+One SQL file per rule in `sql/rules/` (wash trading, spoofing, ramping, marking the close, insider dealing). Thresholds live in `config.yaml` and are passed to DuckDB as query parameters, so they can be tuned without touching the logic. Each rule writes to a common `trade_alerts` table:
 
 `alert_id, rule, account_id, symbol, ts_start, ts_end, score, evidence_ids, status`
 
@@ -101,6 +102,7 @@ The rules read a `legs` view (one row per desk side of a trade). `evidence_ids` 
 | Wash trading | beneficial owner, symbol and day (`account_id` is the lowest of the accounts involved) | matched buy/sell pairs |
 | Spoofing | opposite-side fill (layered orders share it) | cancelled quantity / minimum order size |
 | Ramping | run of overlapping flagged windows | highest volume share, % |
+| Marking the close | account, symbol, side and day | volume share in the closing window, % |
 | Insider dealing | account and event | position / usual daily net position |
 
 "Usual daily net position" is the average, over every symbol and day the account traded, of the absolute difference between shares bought and sold. It uses the whole week and never the planted answers. The look-back counts calendar hours, so on a Monday it would not reach back to Friday (the simulated week has one Monday, its first day).
@@ -125,14 +127,16 @@ Test split (2026-12-02 to 2026-12-04), seed 42, thresholds as in `config.yaml`:
 |---|---|---|---|---|---|
 | Wash trading (SQL) | 0.35 | 0.89 | 0.50 | 46 | 16 of 18 |
 | Spoofing (SQL) | 0.92 | 0.61 | 0.73 | 12 | 11 of 18 |
-| Ramping (SQL) | 1.00 | 1.00 | 1.00 | 9 | 9 of 9 |
+| Ramping (SQL) | 0.60 | 1.00 | 0.75 | 15 | 9 of 9 |
+| Marking the close (SQL) | 0.78 | 0.58 | 0.67 | 9 | 7 of 12 |
 | Insider dealing (SQL) | 0.08 | 0.45 | 0.14 | 73 | 5 of 11 |
 
 How to read this:
 
 - **Wash trading** finds most cases, but about two alerts in three are innocent buy/sell pairs between accounts of one owner.
 - **Spoofing** alerts are nearly always right, but the rule misses cases that fall outside its limits.
-- **Ramping**'s perfect score says the planted pattern is easy to separate in this simulated desk, not that real ramping would be.
+- **Ramping** finds every case, but its precision fell once marking the close was added: a bunch of trades that pushes the price at the close also looks like ramping, so the ramping rule flags the planted closing cases too and they count as wrong alerts for it. The two rules overlap by design here; a real desk would merge or rank such alerts.
+- **Marking the close** is accurate when it fires; it misses planted cases whose price push or volume share falls under the thresholds. Its volume-share threshold was lowered from 30 % to 20 % on the tune days (the best F2 there), not on the test days.
 - **Insider dealing** is weak: from trades alone, a lucky large position looks like an informed one.
 
 ![Precision and recall by threshold on the tuning days](docs/threshold_curves.png)
@@ -169,6 +173,7 @@ market-abuse-detection-llm/
 │   │   ├── wash_trading.sql
 │   │   ├── spoofing.sql
 │   │   ├── ramping.sql
+│   │   ├── marking_close.sql
 │   │   └── insider_dealing.sql
 ├── src/
 │   ├── common.py               # config, DuckDB connection (applies schema), logging
@@ -232,7 +237,6 @@ Everything runs locally; no paid API is needed.
 
 - Add communications surveillance (e.g. a classifier on trader chats) and link flagged messages to trade alerts
 - Add an ML model (e.g. Random Forest + SHAP) on trade features to compare with the rules
-- Add a "marking the close" rule
 - Add an analyst feedback loop: closed false positives used to tune thresholds
 - Add a VBA/Excel reconciliation module between front-office and back-office trade files
 

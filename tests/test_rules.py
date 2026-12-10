@@ -66,6 +66,18 @@ def test_ramping_needs_several_trades_and_a_price_move(con):
     assert {"T0", "T3"} <= set(out["evidence_ids"][0])
 
 
+def test_marking_close_needs_the_closing_window_and_a_price_push(con):
+    for i, price in enumerate([100.0, 100.2, 100.4, 100.6]):
+        fill(con, i, f"15:5{i}:00", "B1", "buy", 1000, price)   # bunched at the close, price pushed up
+    for i in range(4):
+        fill(con, 10 + i, f"15:5{i}:30", "B2", "buy", 1000, 100.0)   # closing TWAP: flat price
+    for i, price in enumerate([100.0, 100.4, 100.8, 101.2]):
+        fill(con, 20 + i, f"11:0{i}:00", "A1", "buy", 1000, price)   # same push, mid-session: ramping
+    out = alerts(con, "marking_close")
+    assert list(out["account_id"]) == ["B1"]
+    assert list(out["evidence_ids"][0]) == ["O0", "O1", "O2", "O3", "T0", "T1", "T2", "T3"]
+
+
 def test_insider_needs_an_unusually_large_position_on_the_winning_side(con):
     con.execute("INSERT INTO events VALUES ('AAA', '2026-12-02 12:00:00', 'earnings', 2.0)")
     n = 0

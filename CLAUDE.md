@@ -25,7 +25,7 @@
 - `src/common.py`: `load_config()`, `repo_path()`, `get_conn()` (opens `data/surveillance.duckdb` and applies the idempotent `sql/schema.sql` on every connect), `setup_logging()`. Every script is run as `python -m src.<name>` and has a `main()`.
 - Each script replaces its own tables (`DELETE` + `INSERT ... BY NAME`).
 - IDs: `TR001` traders, `BO001` owners, `ACC0001` accounts, `ORD0000001` orders and `TRD0000001` trades (assigned in time order). Planted cases use `GT-WASH-001`, `GT-SPOOF-`, `GT-RAMP-`, `GT-INS-`. Alerts must use a different prefix (e.g. `A-000001`).
-- Abuse type strings in `ground_truth` (also the rule names): `wash_trading`, `spoofing`, `ramping`, `insider_dealing`.
+- Abuse type strings in `ground_truth` (also the rule names): `wash_trading`, `spoofing`, `ramping`, `marking_close`, `insider_dealing`.
 - `generate_desk.py` works in integer **trading seconds** `g` since the first open (no overnight gaps); `Market.price(sym, g)` is the bar close of that minute.
 - Tests use small synthetic fixtures (no network, no real DB). Generators expose a pure `build_*(cfg, ...)` function for this. The shared synthetic-bars desk fixture `setup` lives in `tests/conftest.py`.
 
@@ -55,9 +55,10 @@
 | 5 Trade surveillance rules (`sql/rules/`, `src/run_rules.py`, `legs` view) | done | `64fe6bf` |
 | 6 Evaluation (`src/evaluate.py`), plus ramping `min_trades: 3` (user approved) | done | `d3a1e01` |
 | 7 Power BI exports (`src/export_powerbi.py`, `dashboards/POWER_BI_GUIDE.md`) | done (decision 8 confirmed) | `e362bf6` |
-| 8 Final check: clean clone reproduces 212 alerts, 16 tests pass, README §6 numbers match `metrics.csv` | done | this commit |
+| 8 Final check: clean clone reproduces 212 alerts, 16 tests pass, README §6 numbers match `metrics.csv` | done | `f3d49ec` |
+| 9 Extra rule "marking the close" (README §12 item; user chose it 2026-12-10): `sql/rules/marking_close.sql`, planter `GT-CLOSE-`, hard negative `closing_twap`. Changes the desk and all numbers | done | this commit |
 
-Current desk (seed 42): 88 accounts, 50,000 orders, 20,245 trades, 10 events, 1,154 ground-truth rows (1.26 % of orders planted). Cases: wash 30, spoofing 30, ramping 15, insider 20. Hard negatives, counted on this desk:
+Current desk (seed 42, after phase 9): 88 accounts, 50,000 orders, 20,384 trades, 10 events, 1,432 ground-truth rows (1.54 % of orders planted), 222 alerts, 17 tests. Cases: wash 30, spoofing 30, ramping 15, marking_close 20, insider 20. The hard-negative counts below were measured before phase 9 and are approximate now. Marking-close threshold (share 20 %) chosen on tune days; planted close cases also trip the ramping rule (ramping test precision 1.00 → 0.60), documented in README §6. Hard negatives, counted on this desk:
 - spoofing: 300 innocent large (≥ 5,000) orders cancelled within 10 s vs 39 planted;
 - wash: 139 innocent different-account same-owner buy/sell pairs within 60 s vs 93 planted;
 - insider: 1,119 innocent trades of ≥ 500 shares on the profitable side within 10 calendar hours before an event vs 22 planted (of 50 planted insider trades; the rest are further ahead). A per-trade size rule will drown; the insider rule needs per-account aggregation and/or comparison with the account's usual activity.

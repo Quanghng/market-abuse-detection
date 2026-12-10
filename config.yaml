@@ -75,6 +75,12 @@ planted:                           # ~1-2 % of orders; cases round-robin across 
     orders: {min: 1, max: 4}
     qty: {min: 500, max: 5000}
     trade_before_event_minutes: {min: 5, max: 600}  # trading minutes
+  marking_close:                   # trades bunched in the last minutes of the session, pushing the close
+    cases: 20
+    orders: {min: 4, max: 10}
+    qty: {min: 1000, max: 3000}
+    window_minutes: {min: 3, max: 10}  # before the closing bell
+    move_pct: {min: 0.1, max: 0.8}
 
 hard_negatives:
   busy_innocent_accounts: 5        # very active, never used for planted abuse
@@ -91,6 +97,11 @@ hard_negatives:
     child_orders: {min: 10, max: 20}
     child_qty: {min: 500, max: 2000}
     window_minutes: {min: 15, max: 30}
+  closing_twap:                    # institutional programs finishing at the close, price follows the market
+    count: 15
+    child_orders: {min: 4, max: 10}
+    child_qty: {min: 500, max: 2000}
+    window_minutes: {min: 5, max: 10}
   related_accounts:                # same-owner accounts trading normally
     count: 150
     same_side_probability: 0.5     # same side within seconds; else opposite side far apart
@@ -115,6 +126,11 @@ rules:
     min_volume_share_pct: 30
     min_price_move_pct: 0.5
     min_trades: 3                  # one or two trades are not "pushing" a price
+  marking_close:
+    window_start: "15:50"          # time of day the closing window opens (session ends 16:00)
+    min_volume_share_pct: 20       # of the desk's volume in the window
+    min_price_move_pct: 0.3        # desk trade price, window start to the account's last trade
+    min_trades: 3
   insider_dealing:                 # chosen on the tune days only (8 planted cases: a small sample)
     lookback_hours: 48             # calendar hours before the event
     min_position_qty: 3000         # net shares on the profitable side
@@ -129,6 +145,7 @@ evaluation:
     ramping.min_volume_share_pct: [10, 20, 30, 40, 50, 60]
     ramping.min_trades: [1, 2, 3, 4, 5, 8]
     insider_dealing.min_size_multiple: [1, 1.5, 2, 2.5, 3, 4]
+    marking_close.min_volume_share_pct: [10, 20, 30, 40, 50, 60]
 
 export:
   formats: [csv, parquet]
