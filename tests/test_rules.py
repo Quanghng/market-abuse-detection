@@ -99,3 +99,10 @@ def test_alert_ids_and_empty_run(con):
     fill(con, 1, "10:00:00", "A1", "buy")
     fill(con, 2, "10:00:20", "A2", "sell")
     assert list(build_alerts(con, load_config())["alert_id"]) == ["A-000001"]
+
+
+def test_ramping_at_the_close_is_left_to_marking_close(con):
+    for n, (ts, price) in enumerate([("15:51:00", 100.0), ("15:53:00", 100.5), ("15:55:00", 101.0)], 1):
+        fill(con, n, ts, "A1", "buy", 1000, price)
+    assert not alerts(con, "ramping").empty   # the push alone trips ramping too
+    assert list(build_alerts(con, load_config())["rule"]) == ["marking_close"]

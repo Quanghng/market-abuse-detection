@@ -95,7 +95,7 @@ One SQL file per rule in `sql/rules/` (wash trading, spoofing, ramping, marking 
 
 `alert_id, rule, account_id, symbol, ts_start, ts_end, score, evidence_ids, status`
 
-The rules read a `legs` view (one row per desk side of a trade). `evidence_ids` holds the order and trade ids behind the alert, and every alert starts as `open`.
+The rules read a `legs` view (one row per desk side of a trade). `evidence_ids` holds the order and trade ids behind the alert, and every alert starts as `open`. A price push in the last minutes of the session looks like both ramping and marking the close, so a ramping alert that shares any order or trade with a marking-the-close alert is dropped: the close alert describes it better.
 
 | Rule | One alert per | `score` |
 |---|---|---|
@@ -116,7 +116,7 @@ Every alert is compared with `ground_truth`:
 - `src/evaluate.py` writes `data/output/metrics.csv`, `data/output/threshold_sweeps.csv` and `docs/threshold_curves.png`, and logs a suggested value per threshold (best F2, which favours recall). It never edits `config.yaml`
 
 ### 5.3 Analyst feedback loop
-`src/feedback.py` takes the reviewed alerts (closed = false alarm, escalated = real), and for each rule suggests the highest minimum `score` that still keeps at least 90 % of the escalated alerts (`feedback.keep_escalated`). It prints the precision before and after and writes `data/output/feedback.csv`; it never edits `config.yaml`. The reviews are the simulated ones from the Power BI export (they read the planted answers), so this demonstrates the mechanism rather than a real analyst's judgement. Example from the current run: ramping precision 0.67 → 0.79 for the loss of one escalated alert; wash trading and spoofing gain nothing.
+`src/feedback.py` takes the reviewed alerts (closed = false alarm, escalated = real), and for each rule suggests the highest minimum `score` that still keeps at least 90 % of the escalated alerts (`feedback.keep_escalated`). It prints the precision before and after and writes `data/output/feedback.csv`; it never edits `config.yaml`. The reviews are the simulated ones from the Power BI export (they read the planted answers), so this demonstrates the mechanism rather than a real analyst's judgement. Example from the current run: ramping precision 0.86 → 0.92 for the loss of one escalated alert; wash trading and spoofing gain nothing.
 
 > Recall is prioritized: in surveillance, a missed case costs far more than a false alarm. Precision is still tracked, because too many false alarms overwhelm analysts.
 
@@ -128,17 +128,17 @@ Test split (2026-12-02 to 2026-12-04), seed 42, thresholds as in `config.yaml`:
 
 | Detector | Precision | Recall | F1 | Alerts | Cases found |
 |---|---|---|---|---|---|
-| Wash trading (SQL) | 0.35 | 0.89 | 0.50 | 46 | 16 of 18 |
+| Wash trading (SQL) | 0.37 | 0.89 | 0.52 | 43 | 16 of 18 |
 | Spoofing (SQL) | 0.92 | 0.61 | 0.73 | 12 | 11 of 18 |
-| Ramping (SQL) | 0.60 | 1.00 | 0.75 | 15 | 9 of 9 |
+| Ramping (SQL) | 0.75 | 1.00 | 0.86 | 12 | 9 of 9 |
 | Marking the close (SQL) | 0.78 | 0.58 | 0.67 | 9 | 7 of 12 |
-| Insider dealing (SQL) | 0.08 | 0.45 | 0.14 | 73 | 5 of 11 |
+| Insider dealing (SQL) | 0.06 | 0.40 | 0.11 | 65 | 4 of 10 |
 
 How to read this:
 
 - **Wash trading** finds most cases, but about two alerts in three are innocent buy/sell pairs between accounts of one owner.
 - **Spoofing** alerts are nearly always right, but the rule misses cases that fall outside its limits.
-- **Ramping** finds every case, but its precision fell once marking the close was added: a bunch of trades that pushes the price at the close also looks like ramping, so the ramping rule flags the planted closing cases too and they count as wrong alerts for it. The two rules overlap by design here; a real desk would merge or rank such alerts.
+- **Ramping** finds every case. A bunch of trades that pushes the price at the close also looks like ramping; those alerts are left to the marking-the-close rule (§5.1), which lifted ramping precision from 0.60 to 0.75 without losing a case.
 - **Marking the close** is accurate when it fires; it misses planted cases whose price push or volume share falls under the thresholds. Its volume-share threshold was lowered from 30 % to 20 % on the tune days (the best F2 there), not on the test days.
 - **Insider dealing** is weak: from trades alone, a lucky large position looks like an informed one.
 

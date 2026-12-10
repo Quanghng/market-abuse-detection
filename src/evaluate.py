@@ -17,7 +17,7 @@ import matplotlib.pyplot as plt
 import pandas as pd
 
 from src.common import get_conn, load_config, repo_path, setup_logging
-from src.run_rules import run_rule
+from src.run_rules import rule_alerts
 
 log = setup_logging()
 CURVES = {"precision": ("#2a78d6", "o"), "recall": ("#eb6834", "s")}  # marker too: not colour alone
@@ -71,7 +71,7 @@ def sweep(con: duckdb.DuckDBPyConnection, cfg: dict[str, Any], truth: pd.DataFra
             trial = copy.deepcopy(cfg)
             trial["rules"][rule][param] = value
             rows.append({"rule": rule, "param": param, "value": value,
-                         **score(run_rule(con, trial, rule), truth, rule, days)})
+                         **score(rule_alerts(con, trial, rule), truth, rule, days)})
     return pd.DataFrame(rows)
 
 

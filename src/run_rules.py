@@ -17,9 +17,21 @@ def run_rule(con: duckdb.DuckDBPyConnection, cfg: dict[str, Any], rule: str) -> 
     return con.execute(sql, cfg["rules"][rule]).df()
 
 
+def rule_alerts(con: duckdb.DuckDBPyConnection, cfg: dict[str, Any], rule: str) -> pd.DataFrame:
+    """Run one rule; ramping drops alerts that share evidence with a marking-the-close alert.
+
+    A price push in the closing minutes trips both rules; the close alert names it more precisely.
+    """
+    alerts = run_rule(con, cfg, rule)
+    if rule != "ramping" or "marking_close" not in cfg["rules"]:
+        return alerts
+    close_ids = set().union(*run_rule(con, cfg, "marking_close")["evidence_ids"])
+    return alerts[alerts["evidence_ids"].map(close_ids.isdisjoint)]
+
+
 def build_alerts(con: duckdb.DuckDBPyConnection, cfg: dict[str, Any]) -> pd.DataFrame:
     """Run every configured rule and number the alerts in time order."""
-    frames = [run_rule(con, cfg, rule).assign(rule=rule) for rule in cfg["rules"]]
+    frames = [rule_alerts(con, cfg, rule).assign(rule=rule) for rule in cfg["rules"]]
     alerts = pd.concat([f for f in frames if not f.empty] or frames[:1], ignore_index=True)
     alerts["first_id"] = alerts["evidence_ids"].map(lambda ids: ids[0])  # final tie-breaker
     alerts = alerts.sort_values(["ts_start", "rule", "account_id", "symbol", "ts_end", "first_id"])
