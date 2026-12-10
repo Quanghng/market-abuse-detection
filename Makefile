@@ -1,6 +1,6 @@
 PY ?= python
 
-.PHONY: data detect evaluate test all
+.PHONY: data detect evaluate recon test all
 
 data:
 	$(PY) -m src.fetch_market_data
@@ -16,7 +16,11 @@ evaluate:
 	$(PY) -m src.feedback
 	$(PY) -m src.train_model
 
+recon:
+	$(PY) -m src.make_recon_files
+	$(PY) -m src.reconcile
+
 test:
 	$(PY) -m pytest -q
 
-all: data detect evaluate
+all: data detect evaluate recon

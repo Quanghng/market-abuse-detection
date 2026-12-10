@@ -32,6 +32,7 @@ flowchart LR
     G --> K[Evaluation<br/>precision / recall<br/>vs planted cases]
     C --> M[Random Forest baseline<br/>account x symbol x day] --> K
     G & K --> L[Power BI dashboard]
+    C --> R[Front / back-office files<br/>reconciliation, Python + VBA]
 ```
 
 ---
@@ -144,6 +145,9 @@ Every alert is compared with `ground_truth`:
 ### 5.5 ML baseline (Random Forest)
 `src/train_model.py` (run by `make evaluate`) trains a scikit-learn Random Forest on the tune-day rows of `features` (labels from `feature_labels`) and scores the test-day rows. A row is flagged when the predicted probability is at least 0.5; that cut-off is fixed, not tuned. To compare like with like, the rules are scored at the same grain: a row counts as flagged by the rules when an alert's evidence holds one of that account's orders in that symbol that day (so a wash alert covers both accounts of the owner). Feature importance is sklearn's permutation importance on the test days, chosen instead of SHAP to avoid a heavy extra dependency. The model is seeded from `seed`, so two runs give the same numbers. Settings are under `model:` in `config.yaml`; results go to `data/output/model_metrics.csv`, `data/output/feature_importance.csv` and `docs/feature_importance.png`.
 
+### 5.6 Trade reconciliation (Python + Excel VBA)
+A bank books every trade twice, in the front office (the desk) and the back office (settlement), and checks that both agree. `src/make_recon_files.py` writes both files from `trades` into `data/output/recon/` and plants breaks in the back-office copy, each on a different trade: 8 missing trades, 8 wrong quantities, 8 wrong prices and 8 duplicates (`recon:` in `config.yaml`). `src/reconcile.py` matches the two files on `trade_id` and writes every difference to `breaks.csv`; on the current desk it reports 32 breaks and finds all 32 planted ones, nothing else. `excel/Reconcile.bas` is the same match as an Excel macro; `excel/README.md` explains how to run it. The Python version is the tested reference: the macro could not be run here (no Excel) and was checked by reading it.
+
 > Recall is prioritized: in surveillance, a missed case costs far more than a false alarm. Precision is still tracked, because too many false alarms overwhelm analysts.
 
 ---
@@ -238,7 +242,12 @@ market-abuse-detection/
 │   ├── feedback.py             # suggested minimum scores from reviewed alerts
 │   ├── evaluate.py             # precision/recall per rule, threshold curves
 │   ├── train_model.py          # Random Forest baseline vs the rules
-│   └── export_powerbi.py       # CSV/Parquet exports for Power BI
+│   ├── export_powerbi.py       # CSV/Parquet exports for Power BI
+│   ├── make_recon_files.py     # front/back-office trade files with planted breaks
+│   └── reconcile.py            # matches them and lists the breaks
+├── excel/
+│   ├── Reconcile.bas           # the same reconciliation as an Excel VBA macro
+│   └── README.md               # how to run it
 ├── tests/                      # pytest: schema, rules on hand-built fixtures, ...
 ├── dashboards/
 │   └── POWER_BI_GUIDE.md       # data model, DAX, pages (the .pbix is built by hand)
@@ -262,8 +271,9 @@ cp .env.example .env            # optional: Alpaca keys
 make data        # fetch prices + generate the desk + ML features
 make detect      # SQL rules
 make evaluate    # metrics + exports for Power BI + ML baseline
+make recon       # front/back-office trade files + reconciliation
 make test        # pytest
-make all         # data + detect + evaluate
+make all         # data + detect + evaluate + recon
 ```
 
 Requires Python 3.11+ (developed on 3.12) and GNU make (Windows: `choco install make`). Without make, run the commands listed under each target in the `Makefile`, e.g. `python -m src.run_rules`.
@@ -294,7 +304,6 @@ Everything runs locally; no paid API is needed.
 
 - Add communications surveillance (e.g. a classifier on trader chats) and link flagged messages to trade alerts
 - Grow the ML baseline (§5.5): more labelled days, a tuned probability cut-off, SHAP explanations per flagged row
-- Add a VBA/Excel reconciliation module between front-office and back-office trade files
 
 ---
 
