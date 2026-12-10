@@ -14,3 +14,4 @@ data/output/*
 !data/output/.gitkeep
 data/raw/*
 !data/raw/.gitkeep
+!data/raw/market_bars.csv.gz

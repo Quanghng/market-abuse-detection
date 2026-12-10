@@ -10,6 +10,7 @@ Phases 1–11 are done (see `CLAUDE.md`, Status). This plan covers what is left:
 - [x] Phase 15: ML baseline, model and comparison
 - [x] Phase 16: Trade reconciliation (Excel)
 - [x] Phase 17: Final check
+- [x] Phase 18: Commit the bars snapshot
 
 ## How to use this plan
 
@@ -125,6 +126,28 @@ Rules for every phase (from `CLAUDE.md`, repeated so each goal stands alone):
 **Done when:** clean clone reproduces the alert count and metrics; all tests pass; README commands work as written.
 
 **Review:** Read the final summary; say when to push.
+
+---
+
+## Phase 18: Commit the bars snapshot
+
+**Why:** Phase 17 had to copy `data/raw/market_bars.csv.gz` into the clean clone by hand, because it is git-ignored. yfinance only serves 1-minute bars for about 30 days, so a fresh clone cannot refetch the week of 2026-11-30 to 2026-12-04 later, and without the snapshot it cannot reproduce the README numbers. This reverses decision 1 of `CLAUDE.md` ("snapshot not committed"), which was made for Yahoo's terms: the user has now asked for it.
+
+**Approach:** check the file size first and stop if any file under `data/raw/` is over 50 MB (it was about 240 KB on 2026-12-10). Add a `!data/raw/market_bars.csv.gz` exception under `data/raw/*` in `.gitignore`, commit the file, and update README §4 and §11 (and the §8 comment on `raw/`) to say the snapshot is included, with its date range and its source, and that a fresh fetch may give different bars and therefore different numbers from §6. Take the source from the fetch code and the file itself, not from memory. Update decision 1 and the Status table in `CLAUDE.md`. Then repeat the Phase 17 clean-clone run with nothing copied in.
+
+**Goal:** `Phase 18 of PLAN.md: check the size of data/raw/market_bars.csv.gz first (stop and report if any file in data/raw is over 50 MB), un-ignore and commit it, update README §4/§8/§11 and CLAUDE.md to say the snapshot is included with its date range and source and that a fresh fetch may differ from §6, then prove that a fresh clone of the local repo with nothing copied in reproduces 138 alerts and the README §6 metrics, tests passing, committed. If the Done when list still fails after 2 attempts, stop and report what is blocking.`
+
+**Max retries:** 2 (one file and a few lines of docs; a failure means the earlier pipeline is not deterministic, not something to retry).
+
+**Done when:**
+- Size check first: `find data/raw -type f -size +50M` prints nothing, and `ls -l data/raw` shows the file size (stop and report if it prints a file).
+- `git check-ignore -v data/raw/market_bars.csv.gz` prints nothing (exit code 1), and `git ls-files data/raw` lists `data/raw/market_bars.csv.gz` after the commit.
+- `grep -n "snapshot" README.md` shows §4 (and §11) saying it is included, the date range `2026-11-30` to `2026-12-04`, the source, and that a fresh fetch may give different numbers than §6; the old "not committed" wording is gone (`grep -n "not committed" README.md CLAUDE.md` shows no line about the snapshot).
+- In a fresh `git clone` of the local repo, in a new empty directory, with a new venv and `pip install -r requirements.txt` and **no file copied in**: `ls data/raw` shows the snapshot; `fetch_market_data` logs `Using existing snapshot`; `python -m src.run_rules` logs `total 138 alerts`.
+- In that clone, after the other pipeline commands of the `Makefile` (`generate_desk`, `features`, `evaluate`, `export_powerbi`, `feedback`, `train_model`), `data/output/metrics.csv` shows for the test split the same alerts, precision and recall as README §6 (the output is printed next to the README table in the final message), and `.venv/Scripts/python -m pytest -q` prints `28 passed` in the clone.
+- `git show --stat HEAD` for the one phase commit lists `.gitignore`, `README.md`, `CLAUDE.md`, `PLAN.md` and `data/raw/market_bars.csv.gz`, and `git status --short` is empty.
+
+**Review:** Is the Yahoo-terms concern behind decision 1 acceptable for a public repo, now that the file is in it? Is the source named in README §4 the real one? Say when to push (this commit puts the data on GitHub for good).
 
 ---
 

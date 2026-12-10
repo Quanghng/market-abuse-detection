@@ -53,7 +53,7 @@ flowchart LR
 
 All trading activity is **synthetic**. Prices come from **real 1-minute bars** (regular session only) so that the simulated orders sit around realistic price levels.
 
-Bars come from yfinance by default, or from Alpaca (IEX feed) when `ALPACA_API_KEY_ID` and `ALPACA_API_SECRET_KEY` are set in `.env`. They are saved to `data/raw/market_bars.csv.gz` and reused on later runs (delete the file to refetch). The snapshot is not committed (Yahoo terms), and yfinance only serves 1-minute bars for the last ~30 days, so on a fresh clone set `market.start_date` / `end_date` in `config.yaml` to a recent week.
+Bars come from yfinance by default, or from Alpaca (IEX feed) when `ALPACA_API_KEY_ID` and `ALPACA_API_SECRET_KEY` are set in `.env`. They are saved to `data/raw/market_bars.csv.gz` and reused on later runs (delete the file to refetch). The snapshot used for §6 is included in the repo: `data/raw/market_bars.csv.gz`, 15,600 regular-session bars from yfinance (Yahoo Finance), 2026-11-30 to 2026-12-04, so a fresh clone reproduces §6 without fetching. yfinance only serves 1-minute bars for the last ~30 days; to use another week, delete the file and set `market.start_date` / `end_date` in `config.yaml` to a recent week. A fresh fetch (another week, or Alpaca's IEX feed) gives different bars and therefore different numbers from §6.
 
 ### Tables
 
@@ -221,7 +221,7 @@ market-abuse-detection/
 ├── config.yaml                 # thresholds, symbols, dates, volumes, seed
 ├── data/
 │   ├── surveillance.duckdb     # built by the pipeline (not committed)
-│   ├── raw/                    # market bars
+│   ├── raw/                    # market bars snapshot (committed, 2026-11-30 to 2026-12-04)
 │   └── output/                 # CSV/Parquet tables for Power BI (not committed)
 ├── sql/
 │   ├── schema.sql
@@ -296,7 +296,7 @@ Everything runs locally; no paid API is needed.
 ## 11. Limitations
 
 - **Synthetic data:** planted patterns are cleaner than real abuse; real-world precision would be lower.
-- **Simplified market:** no full order book, no cross-venue activity; the bars (yfinance, or IEX via Alpaca, which covers only a small share of US volume) are used as reference prices only.
+- **Simplified market:** no full order book, no cross-venue activity; the bars (yfinance, or IEX via Alpaca, which covers only a small share of US volume) are used as reference prices only. The committed snapshot (yfinance, 2026-11-30 to 2026-12-04) fixes the §6 numbers; a fresh fetch may give different bars and different numbers.
 - **Trades only:** real surveillance also reviews chats and emails; here insider dealing is inferred from trading behaviour alone, which is much harder to separate from lucky trades.
 - **Rules are illustrative**, not calibrated to any regulator's or bank's thresholds.
 
